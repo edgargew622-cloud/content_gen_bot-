@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Content-Gen Bot backup at 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=10min
+# Сервер был выключен в 03:00 -- бэкап запустится при старте
+Persistent=true
+
+[Install]
+WantedBy=timers.target

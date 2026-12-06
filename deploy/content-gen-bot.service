@@ -1,0 +1,26 @@
+[Unit]
+Description=Content Generator Telegram Bot
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+# main.py шлёт READY=1 после старта и WATCHDOG=1 каждые WatchdogSec/2.
+# Если event loop завис и пинги прекратились -- systemd перезапустит бота.
+Type=notify
+NotifyAccess=main
+WatchdogSec=120
+TimeoutStartSec=180
+User=root
+WorkingDirectory=/root/content_gen_bot
+Environment=PYTHONUNBUFFERED=1
+# venv первым в PATH: main.py вызывает `alembic upgrade head` как subprocess
+Environment=PATH=/root/content_gen_bot/.venv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/root/content_gen_bot/.venv/bin/python /root/content_gen_bot/main.py
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+# При нехватке памяти ядро убивает сначала других (VS Code и т.п.), а не бота
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

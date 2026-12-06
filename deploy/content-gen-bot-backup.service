@@ -1,0 +1,8 @@
+[Unit]
+Description=Content-Gen Bot daily backup
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/root/content_gen_bot/deploy/backup.sh

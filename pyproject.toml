@@ -1,0 +1,95 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "content-gen-bot"
+version = "1.0.0"
+description = "Telegram AI-powered content generator with multi-channel scheduling"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "aiogram>=3.20.0,<4",
+    "openai>=1.30.0,<2",
+    "python-dotenv>=1.0.1,<2",
+    "ddgs>=9.0.0,<11",
+    "aiohttp>=3.9.0,<4",
+    "aiosqlite>=0.19.0,<1",
+    "asyncpg>=0.29.0,<1",
+    "alembic>=1.13,<2",
+    "sqlalchemy>=2.0,<3",
+    "prometheus-client>=0.20,<1",
+    "apscheduler>=3.10,<4",
+    "cachetools>=5.3,<6",
+    "tenacity>=9.0,<10",
+    "cryptography>=42,<44",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+    "pytest-asyncio>=0.23.0,<1",
+    "pytest-cov>=5,<8",
+    "testcontainers>=4,<5",
+    "ruff>=0.8,<1",
+    "mypy>=1.10,<2",
+]
+tiktok = [
+    "playwright>=1.40,<2",
+]
+
+[tool.setuptools]
+packages = ["generator", "handlers", "handlers.admin_modules"]
+py-modules = [
+    "blog", "channel_store", "config", "crypto", "dashboard", "fb_publisher", "fsm_storage",
+    "main", "metrics", "prompt_store", "publisher", "scheduler", "storage", "telegram_setup",
+    "telegraph_publisher", "tiktok_publisher", "topic_store",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+]
+ignore = [
+    "E501",  # line too long (handled by ruff format)
+    "B008",  # do not perform function calls in argument defaults
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["handlers"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = false
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["."]
+omit = ["tests/*", "alembic/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]

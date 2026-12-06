@@ -1,0 +1,6 @@
+[Unit]
+Description=Content-Gen Bot health check (Telegram alerts)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /root/content_gen_bot/deploy/healthcheck.py

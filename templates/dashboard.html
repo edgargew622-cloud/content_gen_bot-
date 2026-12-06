@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content-Gen Bot -- Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+       background:#0f1117;color:#e8eaed;min-height:100vh;padding:24px}
+  h1{font-size:1.5rem;font-weight:700;margin-bottom:4px}
+  .sub{color:#8b949e;font-size:.85rem;margin-bottom:28px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:28px}
+  .card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px}
+  .card .val{font-size:2rem;font-weight:700;color:#58a6ff;line-height:1.1}
+  .card .lbl{color:#8b949e;font-size:.8rem;margin-top:4px;text-transform:uppercase;letter-spacing:.05em}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:28px}
+  @media(max-width:760px){.charts{grid-template-columns:1fr}}
+  .chart-wrap{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px}
+  .chart-wrap h2{font-size:1rem;font-weight:600;margin-bottom:16px;color:#c9d1d9}
+  table{width:100%;border-collapse:collapse;background:#161b22;
+        border:1px solid #30363d;border-radius:12px;overflow:hidden}
+  th{background:#21262d;padding:10px 14px;font-size:.78rem;text-align:left;
+     color:#8b949e;text-transform:uppercase;letter-spacing:.05em}
+  td{padding:10px 14px;border-top:1px solid #21262d;font-size:.88rem;
+     max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tr:hover td{background:#1c2128}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.75rem;font-weight:600}
+  .fmt-А{background:#1f3644;color:#58a6ff}
+  .fmt-Б{background:#1f3522;color:#56d364}
+  .fmt-В{background:#3b2d1e;color:#f0883e}
+  .fmt-Г{background:#2d1e3b;color:#bc8cff}
+  .status{color:#56d364;font-weight:600}
+  .paused{color:#f0883e}
+  footer{margin-top:28px;text-align:center;color:#484f58;font-size:.78rem}
+  .refresh-btn{float:right;padding:6px 16px;background:#21262d;border:1px solid #30363d;
+               border-radius:8px;color:#c9d1d9;cursor:pointer;font-size:.82rem}
+  .refresh-btn:hover{background:#30363d}
+  tr.clickable{cursor:pointer}
+  tr.clickable:hover td{background:#1c2128}
+  .pagination-bar{display:flex;align-items:center;justify-content:space-between;
+                  padding:8px 4px;margin-bottom:4px;flex-wrap:wrap;gap:6px}
+  .pg-btn{background:#21262d;border:1px solid #30363d;color:#c9d1d9;border-radius:6px;
+          padding:3px 9px;font-size:13px;cursor:pointer;min-width:28px;transition:background .15s}
+  .pg-btn:hover:not(:disabled){background:#30363d}
+  .pg-btn:disabled{opacity:.35;cursor:default}
+  .pg-btn.pg-active{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600}
+  /* Модальное окно */
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+                 z-index:1000;align-items:center;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:#161b22;border:1px solid #30363d;border-radius:14px;
+         padding:28px;max-width:680px;width:90%;max-height:80vh;
+         overflow-y:auto;position:relative}
+  .modal h3{font-size:1rem;font-weight:700;margin-bottom:16px;color:#c9d1d9;padding-right:32px}
+  .modal-text{font-size:.9rem;line-height:1.7;color:#e8eaed;white-space:pre-wrap;word-break:break-word}
+  .modal-meta{margin-top:16px;font-size:.78rem;color:#484f58}
+  .modal-close{position:absolute;top:16px;right:16px;background:none;border:none;
+               color:#8b949e;font-size:1.4rem;cursor:pointer;line-height:1}
+  .modal-close:hover{color:#c9d1d9}
+</style>
+</head>
+<body>
+<h1>📊 Content-Gen Bot</h1>
+<p class="sub" id="updated">Загрузка…</p>
+<button class="refresh-btn" onclick="loadAll()">⟳ Обновить</button>
+
+<div class="grid" id="kpi"></div>
+
+<div class="charts">
+  <div class="chart-wrap">
+    <h2>A/B-форматы -- количество постов</h2>
+    <canvas id="fmtCount"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <h2>A/B-форматы -- средние реакции</h2>
+    <canvas id="fmtReact"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <h2>Часы постинга -- количество (МСК)</h2>
+    <canvas id="hourCount"></canvas>
+  </div>
+  <div class="chart-wrap">
+    <h2>Часы постинга -- средние реакции (МСК)</h2>
+    <canvas id="hourReact"></canvas>
+  </div>
+</div>
+
+<div class="pagination-bar" id="pagination-top">
+  <span id="page-info" style="color:#8b949e;font-size:13px"></span>
+  <div style="display:flex;align-items:center;gap:6px">
+    <button class="pg-btn" id="btn-first" onclick="goPage(1)"><<</button>
+    <button class="pg-btn" id="btn-prev" onclick="goPage(_curPage-1)">‹</button>
+    <span id="page-nums" style="display:flex;gap:4px"></span>
+    <button class="pg-btn" id="btn-next" onclick="goPage(_curPage+1)">›</button>
+    <button class="pg-btn" id="btn-last" onclick="goPage(_totalPages)">>></button>
+    <select id="pg-size" onchange="changePageSize(this.value)" style="margin-left:8px;background:#161b22;border:1px solid #30363d;color:#e6edf3;border-radius:6px;padding:3px 6px;font-size:13px">
+      <option value="25">25 / стр</option>
+      <option value="50" selected>50 / стр</option>
+      <option value="100">100 / стр</option>
+      <option value="250">250 / стр</option>
+    </select>
+  </div>
+</div>
+
+<table>
+<thead><tr>
+  <th>#</th><th>Тема</th><th>Формат</th><th>Провайдер</th><th>Токены</th><th>Дата (МСК)</th>
+</tr></thead>
+<tbody id="posts-tbody"><tr><td colspan="6" style="text-align:center;padding:20px;color:#484f58">Загрузка…</td></tr></tbody>
+</table>
+
+<div class="pagination-bar" id="pagination-bottom" style="margin-top:8px">
+  <span id="page-info2" style="color:#8b949e;font-size:13px"></span>
+  <div style="display:flex;align-items:center;gap:6px">
+    <button class="pg-btn" onclick="goPage(1)"><<</button>
+    <button class="pg-btn" onclick="goPage(_curPage-1)">‹</button>
+    <span id="page-nums2" style="display:flex;gap:4px"></span>
+    <button class="pg-btn" onclick="goPage(_curPage+1)">›</button>
+    <button class="pg-btn" onclick="goPage(_totalPages)">>></button>
+  </div>
+</div>
+
+<footer>Content-Gen Bot Dashboard · данные обновляются вручную</footer>
+
+<!-- Модальное окно для чтения поста -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModalBtn()">✕</button>
+    <h3 id="modal-topic"></h3>
+    <div class="modal-text" id="modal-text"></div>
+    <div class="modal-meta" id="modal-meta"></div>
+  </div>
+</div>
+
+<script>
+const FMT_COLORS = {А:'#58a6ff', Б:'#56d364', В:'#f0883e', Г:'#bc8cff'};
+let charts = {};
+
+function mkChart(id, type, labels, datasets, opts={}) {
+  if (charts[id]) charts[id].destroy();
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, {
+    type, data:{labels, datasets},
+    options:{
+      responsive:true, plugins:{legend:{display:false}},
+      scales: type==='bar' ? {
+        x:{ticks:{color:'#8b949e'},grid:{color:'#21262d'}},
+        y:{ticks:{color:'#8b949e'},grid:{color:'#21262d'}}
+      } : {},
+      ...opts
+    }
+  });
+}
+
+async function loadAll() {
+  try {
+    const [stats, formats, hours, posts] = await Promise.all([
+      fetch('/api/stats').then(r=>r.json()),
+      fetch('/api/formats').then(r=>r.json()),
+      fetch('/api/hours').then(r=>r.json()),
+      fetch('/api/posts?limit=1000').then(r=>r.json()),
+    ]);
+    renderKPI(stats);
+    renderFormats(formats);
+    renderHours(hours);
+    renderPosts(posts);
+    document.getElementById('updated').textContent =
+      'Обновлено: ' + new Date().toLocaleString('ru-RU');
+  } catch(e) {
+    document.getElementById('updated').textContent = '⚠ Ошибка загрузки данных';
+  }
+}
+
+function renderKPI(s) {
+  const d = s.data || {};
+  const paused = d.paused ? '<span class="paused">⏸ пауза</span>' : '<span class="status">▶ работает</span>';
+  document.getElementById('kpi').innerHTML = `
+    <div class="card"><div class="val">${d.posts_total ?? '--'}</div><div class="lbl">Всего постов</div></div>
+    <div class="card"><div class="val">${d.today ?? '--'}</div><div class="lbl">Сегодня</div></div>
+    <div class="card"><div class="val">${d.week ?? '--'}</div><div class="lbl">За неделю</div></div>
+    <div class="card"><div class="val">${d.uptime_hours ?? '--'}ч</div><div class="lbl">Аптайм</div></div>
+    <div class="card"><div class="val" style="font-size:1rem">${paused}</div><div class="lbl">Статус бота</div></div>
+    <div class="card"><div class="val">${d.queue_pending ?? '--'}</div><div class="lbl">В очереди</div></div>
+  `;
+}
+
+function renderFormats(data) {
+  const fmts = data.data || [];
+  const labels = fmts.map(f => 'Формат ' + f.format);
+  const colors = fmts.map(f => FMT_COLORS[f.format] || '#58a6ff');
+  mkChart('fmtCount', 'doughnut', labels,
+    [{data: fmts.map(f=>f.count), backgroundColor: colors, borderWidth:0}],
+    {plugins:{legend:{display:true,labels:{color:'#c9d1d9'}}}});
+  mkChart('fmtReact', 'bar', labels,
+    [{data: fmts.map(f=>f.avg_reactions), backgroundColor: colors, borderRadius:6}]);
+}
+
+function renderHours(data) {
+  const hours = data.data || [];
+  const labels = hours.map(h => h.hour_msk.toString().padStart(2,'0') + ':00');
+  mkChart('hourCount', 'bar', labels,
+    [{data: hours.map(h=>h.count), backgroundColor:'#58a6ff', borderRadius:4}]);
+  mkChart('hourReact', 'bar', labels,
+    [{data: hours.map(h=>h.avg_reactions), backgroundColor:'#56d364', borderRadius:4}]);
+}
+
+let _postsData = [];
+let _curPage = 1;
+let _pageSize = 50;
+let _totalPages = 1;
+
+function renderPosts(data) {
+  const posts = data.data || [];
+  if (!posts.length) {
+    document.getElementById('posts-tbody').innerHTML =
+      '<tr><td colspan="6" style="text-align:center;padding:20px;color:#484f58">Нет данных</td></tr>';
+    _updatePaginationUI(0);
+    return;
+  }
+  _postsData = posts;
+  _curPage = 1;
+  _renderPage();
+}
+
+function _renderPage() {
+  const total = _postsData.length;
+  _totalPages = Math.max(1, Math.ceil(total / _pageSize));
+  _curPage = Math.min(Math.max(1, _curPage), _totalPages);
+  const start = (_curPage - 1) * _pageSize;
+  const slice = _postsData.slice(start, start + _pageSize);
+  const rows = slice.map((p, i) => {
+    const globalIdx = start + i;
+    const fmt = p.format || '--';
+    const badge = fmt !== '--' ? `<span class="badge fmt-${fmt}">${fmt}</span>` : '--';
+    return `<tr class="clickable" onclick="openPost(${globalIdx})" title="Нажми чтобы прочитать">
+      <td style="color:#484f58">${globalIdx+1}</td>
+      <td>${esc(p.topic)}</td>
+      <td>${badge}</td>
+      <td>${p.provider_label ? esc(p.provider_label) : esc(p.provider || "--")}</td>
+      <td>${p.tokens_used ?? '--'}</td>
+      <td style="color:#8b949e">${p.created_at_msk || '--'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('posts-tbody').innerHTML = rows;
+  _updatePaginationUI(total);
+}
+
+function _updatePaginationUI(total) {
+  const start = (_curPage - 1) * _pageSize + 1;
+  const end = Math.min(_curPage * _pageSize, total);
+  const info = total ? `${start}-${end} из ${total}` : 'Нет данных';
+  document.getElementById('page-info').textContent = info;
+  document.getElementById('page-info2').textContent = info;
+
+  const hasPrev = _curPage > 1;
+  const hasNext = _curPage < _totalPages;
+  document.getElementById('btn-first').disabled = !hasPrev;
+  document.getElementById('btn-prev').disabled = !hasPrev;
+  document.getElementById('btn-next').disabled = !hasNext;
+  document.getElementById('btn-last').disabled = !hasNext;
+
+  ['page-nums','page-nums2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const pages = _pageButtons(_curPage, _totalPages);
+    el.innerHTML = pages.map(pg => pg === '…'
+      ? `<span style="color:#484f58;padding:0 2px">…</span>`
+      : `<button class="pg-btn${pg===_curPage?' pg-active':''}" onclick="goPage(${pg})">${pg}</button>`
+    ).join('');
+  });
+}
+
+function _pageButtons(cur, total) {
+  if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+  const pages = [1];
+  if (cur > 3) pages.push('…');
+  for (let p = Math.max(2, cur-1); p <= Math.min(total-1, cur+1); p++) pages.push(p);
+  if (cur < total - 2) pages.push('…');
+  pages.push(total);
+  return pages;
+}
+
+function goPage(n) {
+  if (n < 1 || n > _totalPages || n === _curPage) return;
+  _curPage = n;
+  _renderPage();
+  document.getElementById('pagination-top').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+function changePageSize(val) {
+  _pageSize = parseInt(val);
+  _curPage = 1;
+  _renderPage();
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+
+function openPost(i) {
+  const p = _postsData[i];
+  if (!p) return;
+  document.getElementById('modal-topic').textContent = p.topic;
+  document.getElementById('modal-text').textContent = p.text || '-- текст не сохранён';
+  const fmt = p.format ? ' · Формат ' + p.format : '';
+  document.getElementById('modal-meta').textContent =
+    (p.created_at_msk || '') + ' · ' + (p.provider_label || p.provider || '--') + fmt + ' · ' + (p.tokens_used || 0) + ' токенов';
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal'))
+    document.getElementById('modal').classList.remove('open');
+}
+
+function closeModalBtn() {
+  document.getElementById('modal').classList.remove('open');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.getElementById('modal').classList.remove('open');
+});
+
+loadAll();
+</script>
+</body>
+</html>
