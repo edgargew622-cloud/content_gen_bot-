@@ -198,22 +198,20 @@ def test_sanitize_removes_fullwidth():
 def test_hour_topics_allow_commas_inside_topics():
     from config import _parse_hour_topics
 
-    result = _parse_hour_topics(
-        "16:Турция и Армения, отношения сегодня|Царь Пап и улица,19:__digest_ai__"
-    )
+    result = _parse_hour_topics("16:Клумба, выбор растений|Бабочки в парках,19:news:бабочки")
 
     assert result == {
-        16: ["Турция и Армения, отношения сегодня", "Царь Пап и улица"],
-        19: ["__digest_ai__"],
+        16: ["Клумба, выбор растений", "Бабочки в парках"],
+        19: ["news:бабочки"],
     }
 
 
 def test_parse_weekly_posts():
     from config import _parse_weekly_posts
 
-    assert _parse_weekly_posts("sat@13:__digest_culture__, sun@13:__digest_sport__") == [
-        ("sat", 13, "__digest_culture__"),
-        ("sun", 13, "__digest_sport__"),
+    assert _parse_weekly_posts("sat@13:садоводство, sun@13:news:бабочки") == [
+        ("sat", 13, "садоводство"),
+        ("sun", 13, "news:бабочки"),
     ]
     assert _parse_weekly_posts("") == []
     assert _parse_weekly_posts("xyz@99:тема") == []
@@ -222,10 +220,8 @@ def test_parse_weekly_posts():
 def test_parse_daily_posts():
     from config import _parse_daily_posts
 
-    assert _parse_daily_posts(
-        "18:15@политика Армении|Турция и Армения, отношения сегодня, 07:30@тема"
-    ) == [
-        (18, 15, ["политика Армении", "Турция и Армения, отношения сегодня"]),
+    assert _parse_daily_posts("18:15@уход за розами|Клумба, выбор растений, 07:30@тема") == [
+        (18, 15, ["уход за розами", "Клумба, выбор растений"]),
         (7, 30, ["тема"]),
     ]
     assert _parse_daily_posts("") == []

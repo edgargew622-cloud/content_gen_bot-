@@ -145,10 +145,6 @@ def register_channels(
         profile = ChannelProfile(
             channel_id=cid,
             name=name,
-            topics=list(cfg.topics),
-            schedule_hours=list(cfg.schedule_hours),
-            morning_hour=cfg.morning_hour,
-            interval_minutes=cfg.interval_minutes,
             language=cfg.language,
             style=cfg.style,
             max_post_length=cfg.max_post_length,
@@ -160,7 +156,7 @@ def register_channels(
         await state.clear()
         await message.answer(
             f"Channel <b>{html.escape(name)}</b> (<code>{cid}</code>) added!\n\n"
-            "Settings copied from main config. Use the gear button to manage.",
+            "Use the gear button to set topics and a schedule.",
             parse_mode="HTML",
             reply_markup=kb_main(storage),
         )
@@ -173,9 +169,12 @@ def register_channels(
         if channel_store is None or not channel_store.get(cid):
             await cb.answer("Channel not found.", show_alert=True)
             return
+        if cid == cfg.channel_id and field_name == "topics":
+            await cb.answer("Темы основного канала редактируются в меню «Темы».", show_alert=True)
+            return
         hints = {
             "name": "Enter new channel name:",
-            "topics": "Enter topics comma-separated:\n(e.g. <i>AI news, startups, cybersecurity</i>)",
+            "topics": "Enter topics comma-separated:\n(e.g. <i>orchids, butterflies, garden care</i>)",
             "schedule": "Enter publishing hours comma-separated (UTC):\n(e.g. <i>9,13,18</i>)",
             "extra_targets": "Enter extra targets comma-separated:\n(e.g. <i>@group1, -100123456</i>)\nEnter <code>-</code> to clear",
         }

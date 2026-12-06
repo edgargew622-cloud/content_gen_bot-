@@ -358,13 +358,10 @@ async def test_kv_persists_across_instances(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_recent_news_texts_only_news_and_digests(store):
-    await store.add("ИИ", "обычный пост про ИИ", 1, provider="deepseek", channel_id="@c")
-    await store.add("Армения", "новость про Шаки", 2, provider="openai_search", channel_id="@c")
-    await store.add("Дайджест", "дайджест ИИ", 3, provider="digest_ai", channel_id="@c")
-    await store.add("Армения", "чужой канал", 4, provider="ddg", channel_id="@other")
-    await store.add("Мир", "мир и Армения", 5, provider="world_armenia", channel_id="@c")
+async def test_recent_news_texts_only_news_for_the_selected_channel(store):
+    await store.add("Роза", "Советы по уходу за розой", 1, provider="deepseek", channel_id="@c")
+    await store.add("Бабочки", "Открытие о бабочках", 2, provider="openai_search", channel_id="@c")
+    await store.add("Сад", "Садовый фестиваль", 3, provider="ddg", channel_id="@c")
+    await store.add("Птицы", "Чужой канал", 4, provider="ddg", channel_id="@other")
 
-    texts = await store.recent_news_texts("@c")
-
-    assert texts == ["мир и Армения", "дайджест ИИ", "новость про Шаки"]
+    assert await store.recent_news_texts("@c") == ["Садовый фестиваль", "Открытие о бабочках"]

@@ -454,7 +454,7 @@ class PostStorage:
         Если все темы в кулдауне -- берём наиболее давно выходившую.
         """
         if not topics:
-            return "AI и наука"
+            return ""
         if len(topics) == 1:
             return topics[0]
         sql, params = self._build_query(
@@ -631,11 +631,10 @@ class PostStorage:
         return [dict(r) for r in rows]
 
     async def recent_news_texts(self, channel_id: str = "", hours: int = 72) -> list[str]:
-        """Тексты новостных постов и дайджестов за последние часы (новые первыми)."""
+        """Тексты новостных постов за последние часы (новые первыми)."""
         sql, params = self._build_query(
             "SELECT text FROM posts WHERE published_at > NOW() - $1::interval"
-            " AND (provider IN ('ddg', 'openai_search')"
-            " OR provider LIKE 'digest_%' OR provider LIKE 'world_%')",
+            " AND provider IN ('ddg', 'openai_search')",
             channel_id,
             [timedelta(hours=hours)],
         )

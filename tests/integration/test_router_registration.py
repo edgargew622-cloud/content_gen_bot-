@@ -224,11 +224,6 @@ def test_blog_callbacks_registered(mock_deps):
         assert _has_handler_for(r, data), data
 
 
-def test_world_callbacks_registered(registered_router):
-    for data in ("world_menu", "world_gen:armenia", "world_gen:russia", "world_gen:usa"):
-        assert _has_handler_for(registered_router, data), data
-
-
 def test_discussion_callbacks_registered(registered_router):
     for data in (
         "discuss_start",
@@ -284,3 +279,7 @@ def _has_handler_for_single(handler, cb_data: str) -> bool:
         except Exception:
             pass
     return False
+
+
+def test_topic_news_callback_registered(registered_router):
+    assert _has_handler_for(registered_router, "generate_news")

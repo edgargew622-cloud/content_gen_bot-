@@ -11,7 +11,7 @@ from openai import APIConnectionError
 
 from generator import MORNING_TOPIC, ContentGenerator, GeneratedPost
 from generator.base import _looks_truncated
-from generator.service import _digest_matches_country, _is_likely_truncated
+from generator.service import _is_likely_truncated
 
 # ─────────────────────────────────────────────── fixtures ─────────── #
 
@@ -31,7 +31,6 @@ def make_cfg(
     openrouter_api_key="",
     openrouter_model="google/gemini-2.5-flash",
     ddg_enabled=True,
-    ddg_auto_keywords=None,
 ):
     cfg = MagicMock()
     cfg.topics = topics or ["AI", "ML", "Python"]
@@ -50,7 +49,6 @@ def make_cfg(
     cfg.anthropic_api_key = ""
     cfg.ddg_enabled = ddg_enabled
     cfg.openai_search_model = ""  # без сети: поиск OpenAI в этих тестах не нужен
-    cfg.ddg_auto_keywords = ddg_auto_keywords or ["армен", "ереван", "armenia"]
     return cfg
 
 
@@ -86,7 +84,7 @@ def test_system_prompt_standard(cfg):
     gen = ContentGenerator.__new__(ContentGenerator)
     gen._cfg = cfg
     gen._prompt_store = None
-    prompt = gen._system_prompt(armenia=False)
+    prompt = gen._system_prompt()
     # _SYSTEM_PROMPT использует {{language}} (двойные скобки), поэтому после
     # .format() «language» остаётся как литеральный {language}, не замещается.
     # Проверяем статические части шаблона, которые точно присутствуют.
@@ -98,16 +96,6 @@ def test_system_prompt_standard(cfg):
     assert len(prompt) > 50
 
 
-def test_system_prompt_armenia(cfg):
-    gen = ContentGenerator.__new__(ContentGenerator)
-    gen._cfg = cfg
-    gen._prompt_store = None
-    prompt = gen._system_prompt(armenia=True)
-    # Armenia prompt содержит упоминание Армении
-    # Prompt loaded from file
-    assert len(prompt) > 50
-
-
 def test_system_prompt_custom_overrides(cfg):
     """Кастомный промпт из prompt_store перекрывает дефолтный."""
     prompt_store = MagicMock()
@@ -115,7 +103,7 @@ def test_system_prompt_custom_overrides(cfg):
     gen = ContentGenerator.__new__(ContentGenerator)
     gen._cfg = cfg
     gen._prompt_store = prompt_store
-    result = gen._system_prompt(armenia=False)
+    result = gen._system_prompt()
     assert result == "Мой кастомный системный промпт"
 
 
@@ -126,7 +114,7 @@ def test_system_prompt_custom_none_falls_back(cfg):
     gen = ContentGenerator.__new__(ContentGenerator)
     gen._cfg = cfg
     gen._prompt_store = prompt_store
-    result = gen._system_prompt(armenia=False)
+    result = gen._system_prompt()
     # Кастомного промпта нет → возвращается дефолтный (статический текст)
     # Prompt loaded from file
     assert len(result) > 50
@@ -153,15 +141,6 @@ def test_get_default_prompt_morning(cfg):
     # Prompt loaded from file
     # Prompt loaded from file; check it contains expected text
     assert len(result) > 50 or "morning" in repr(result).lower()
-
-
-def test_get_default_prompt_armenia(cfg):
-    gen = ContentGenerator.__new__(ContentGenerator)
-    gen._cfg = cfg
-    gen._prompt_store = None
-    result = gen.get_default_prompt("armenia")
-    # Prompt loaded from file
-    assert len(result) > 50
 
 
 # ─────────────────────────── generate ────────────────────────────── #
@@ -384,29 +363,6 @@ async def test_generate_morning_custom_prompt(cfg):
 # ─────────── DDG: корневые формы ключевых слов ──────────────────── #
 
 
-def test_ddg_keywords_root_forms_match_declensions():
-    """Ключевые слова с корнями 'армен', 'ереван' совпадают со всеми падежами."""
-    keywords = ["армен", "ереван", "armenia", "yerevan"]
-    # Все падежные формы, которые должны совпасть
-    test_cases = [
-        ("армени", True),  # Армении (родительный) — содержит "армен"
-        ("армянин", False),  # армянин — не совпадает: корень "армян" ≠ "армен"
-        ("армения", True),  # именительный
-        ("армене", True),  # предложный (в Армении)
-        ("ереване", True),  # предложный (в Ереване)
-        ("ереванский", True),
-        ("yerevan", True),
-        ("armenia", True),
-        ("python", False),
-    ]
-    for word, expected in test_cases:
-        w = word.lower()
-        matched = any(kw.lower() in w or w.startswith(kw.lower()) for kw in keywords)
-        assert matched == expected, (
-            f"Слово '{word}': ожидали matched={expected}, получили {matched}"
-        )
-
-
 def test_likely_truncated_text_detection():
     assert _is_likely_truncated("Вторая часть поста: Пос") is True
     assert _is_likely_truncated("Полный пост завершён.") is False
@@ -419,12 +375,6 @@ def test_complete_response_detection():
     assert _looks_truncated("#новости") is False
 
 
-def test_digest_country_validation_uses_heading():
-    assert _digest_matches_country("📰 Дайджест новостей России | сегодня", "России")
-    assert not _digest_matches_country("📰 Дайджест новостей Армении | сегодня", "России")
-    assert _digest_matches_country("📰 Дайджест новостей Армении | сегодня", "Армении")
-
-
 # ─────────────────────── image prompt ────────────────────────────── #
 
 
@@ -432,23 +382,12 @@ def test_digest_country_validation_uses_heading():
 async def test_image_prompt_uses_post_text(generator):
     generator._deepseek.generate = AsyncMock(return_value=("a prompt", 10))
 
-    await generator._generate_image_prompt("Армения", "Ереван запустил новую линию метро.")
+    await generator._generate_image_prompt(
+        "Городской транспорт", "Город запустил новую линию метро."
+    )
 
     user_msg = generator._deepseek.generate.call_args.args[0][1]["content"]
-    assert "Ереван запустил новую линию метро." in user_msg
-
-
-@pytest.mark.asyncio
-async def test_image_prompt_hides_service_topic(generator):
-    from generator.types import MORNING_TOPIC
-
-    generator._deepseek.generate = AsyncMock(return_value=("a prompt", 10))
-
-    await generator._generate_image_prompt(MORNING_TOPIC)
-
-    user_msg = generator._deepseek.generate.call_args.args[0][1]["content"]
-    assert MORNING_TOPIC not in user_msg
-    assert "morning" in user_msg
+    assert "Город запустил новую линию метро." in user_msg
 
 
 @pytest.mark.asyncio

@@ -178,9 +178,9 @@ def setup(
     def _active_topics(user_id: int) -> list:
         """Темы активного канала (или cfg.topics в fallback)."""
         profile = _get_active_profile(user_id)
-        if profile and profile.topics:
+        if profile and profile.channel_id != cfg.channel_id:
             return profile.topics
-        return cfg.topics
+        return topic_store.topics
 
     # ── Обработка реакций (message_reaction_count — агрегат канала) ──────── #
     @r.message_reaction_count()
@@ -317,7 +317,7 @@ def setup(
         await message.answer(
             "✍️ <b>Введите тему поста</b>\n\n"
             "Напишите текстом или отправьте 🎤 голосовое сообщение\n"
-            "<i>Например: «ИИ в медицине»</i>",
+            "<i>Например: «Уход за комнатными растениями»</i>",
             parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[
@@ -455,9 +455,7 @@ def setup(
         )
         await cb.answer()
 
-    @r.callback_query(
-        F.data.in_({"ai_deepseek", "ai_openai", "ai_openrouter", "ai_auto", "ai_ddg"})
-    )
+    @r.callback_query(F.data.in_({"ai_deepseek", "ai_openai", "ai_openrouter", "ai_auto"}))
     async def cb_set_ai(cb: CallbackQuery) -> None:
         if not await guard_cb(cb, cfg):
             return
@@ -466,7 +464,6 @@ def setup(
             "ai_openai": "openai",
             "ai_openrouter": "openrouter",
             "ai_auto": "auto",
-            "ai_ddg": "ddg",
         }
         ai = mapping[cb.data]
         await set_session_ai(cb.from_user.id, ai)
@@ -647,8 +644,8 @@ def setup(
 
     # ── Регистрация модулей ────────────────────────────────────────── #
     register_discuss(r, cfg, generator, storage)
-    register_preview(r, cfg, generator, storage)
-    register_generate(r, cfg, generator, storage)
+    register_preview(r, cfg, generator, storage, _active_topics)
+    register_generate(r, cfg, generator, storage, _active_topics)
     register_publish(r, cfg, publisher, storage)
     register_edit(r, cfg, storage)
     register_schedule(r, cfg, storage)

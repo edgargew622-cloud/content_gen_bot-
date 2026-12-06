@@ -88,10 +88,10 @@ def test_set_and_get(prompt_store):
 
 
 def test_reset(prompt_store):
-    prompt_store.set("armenia", "Кастомный Armenia")
-    prompt_store.reset("armenia")
-    assert prompt_store.get("armenia") is None
-    assert prompt_store.is_custom("armenia") is False
+    prompt_store.set("standard", "Свой промпт")
+    prompt_store.reset("standard")
+    assert prompt_store.get("standard") is None
+    assert prompt_store.is_custom("standard") is False
 
 
 def test_prompt_persists(tmp_path):

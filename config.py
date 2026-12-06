@@ -55,18 +55,6 @@ class Config:
 
     # --- DuckDuckGo Search ---
     ddg_enabled: bool = True
-    # Ключевые слова для автопереключения на DDG (реальные новости)
-    # ТОЛЬКО Армения-специфичные слова. "новости"/"сегодня" убраны —
-    # они матчили любую русскую тему (Россию, IT, etc.) как Армению.
-    ddg_auto_keywords: list[str] = field(
-        default_factory=lambda: [
-            "армен",
-            "ереван",
-            "armenia",
-            "yerevan",
-        ]
-    )
-
     # Дополнительные чаты (группы, каналы) -- через запятую
     extra_targets: list[str] = field(default_factory=list)
 
@@ -90,7 +78,7 @@ class Config:
     # Интервал в минутах (альтернатива schedule_hours)
     interval_minutes: int = 0
     # Час UTC для утреннего пожелания (−1 = отключено)
-    morning_hour: int = 4
+    morning_hour: int = -1
     # Минута UTC для утреннего пожелания (0-59)
     morning_minute: int = 30
     # Час UTC для вечернего пожелания (−1 = отключено)
@@ -126,16 +114,15 @@ class Config:
     # Кто ищет свежие новости для постов: openai | deepseek (выбор в боте важнее)
     news_search_engine: str = "openai"
     deepseek_search_model: str = "deepseek-v4-pro"  # у deepseek-flash поиска нет
-    # Еженедельные посты: [(день, час UTC, тема)], напр. WEEKLY_POSTS=sat@13:__digest_culture__
+    # Еженедельные посты: [(день, час UTC, тема)], напр. WEEKLY_POSTS=sat@13:садоводство
     weekly_posts: list = field(default_factory=list)
     # Ежедневные посты в точное время: [(час UTC, минута, [темы])]
     # DAILY_POSTS=18:15@тема 1|тема 2  (тема выбирается с кулдауном, как в обычных слотах)
     daily_posts: list = field(default_factory=list)
-    # «Мир и …» по кругу стран (без Армении), время UTC «ЧЧ:ММ»; пусто = выкл
-    world_rotation_time: str = ""
     # Блог: дни черновиков статей (APScheduler day_of_week, напр. "tue,fri"); пусто = выкл
     blog_days: str = ""
     blog_hour: int = 7  # UTC
+    blog_topic: str = ""
     blog_author_name: str = "Content-Gen Bot"
     openai_image_model: str = "gpt-image-2.5-flare"
     openai_image_quality: str = "medium"  # low | medium | high
@@ -176,7 +163,7 @@ def _parse_daily_posts(env_val: str) -> list[tuple[int, int, list[str]]]:
 
 
 def _parse_weekly_posts(env_val: str) -> list[tuple[str, int, str]]:
-    """Формат: WEEKLY_POSTS=sat@13:__digest_culture__,sun@13:__digest_sport__ (час UTC)."""
+    """Формат: WEEKLY_POSTS=sat@13:садоводство,sun@13:news:бабочки (час UTC)."""
     result = []
     for part in re.split(r",(?=\s*[a-z]{3}\s*@)", env_val.strip()):
         m = re.fullmatch(r"\s*([a-z]{3})\s*@\s*(\d{1,2})\s*:\s*(.+?)\s*", part)
@@ -257,13 +244,7 @@ def load_config() -> Config:
         anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5"),
         openrouter_model=os.getenv("OPENROUTER_MODEL", "openai/gpt-4.1-mini"),
         ddg_enabled=os.getenv("DDG_ENABLED", "true").strip().lower() in ("true", "1", "yes"),
-        # ВНИМАНИЕ: не добавляй сюда "новости"/"сегодня" — они матчат любую
-        # русскую тему как Армению (см. комментарий у поля ddg_auto_keywords).
-        ddg_auto_keywords=_csv_list(
-            "DDG_AUTO_KEYWORDS",
-            "армен,ереван,armenia,yerevan",
-        ),
-        topics=_csv_list("CONTENT_TOPICS", "технологии,наука,бизнес,культура"),
+        topics=_csv_list("CONTENT_TOPICS"),
         language=os.getenv("CONTENT_LANGUAGE", "русский"),
         style=os.getenv("CONTENT_STYLE", "информационный"),
         max_post_length=int(os.getenv("MAX_POST_LENGTH", "900")),
@@ -272,9 +253,9 @@ def load_config() -> Config:
         timezone_offset=int(os.getenv("TZ_OFFSET", "3")),
         timezone_name=os.getenv("TZ_NAME", "МСК"),
         schedule_hours=[int(h) for h in _csv_list("SCHEDULE_HOURS") if h.isdigit()],
-        morning_hour=int(os.getenv("MORNING_HOUR", "4")),
+        morning_hour=int(os.getenv("MORNING_HOUR", "-1")),
         morning_minute=int(os.getenv("MORNING_MINUTE", "30")),
-        evening_hour=int(os.getenv("EVENING_HOUR", "21")),
+        evening_hour=int(os.getenv("EVENING_HOUR", "-1")),
         evening_minute=int(os.getenv("EVENING_MINUTE", "0")),
         interval_minutes=int(os.getenv("INTERVAL_MINUTES", "0")),
         weekday_topics=_parse_weekday_topics(os.getenv("WEEKDAY_TOPICS", "")),
@@ -290,10 +271,10 @@ def load_config() -> Config:
         news_search_engine=os.getenv("NEWS_SEARCH_ENGINE", "openai").strip().lower(),
         deepseek_search_model=os.getenv("DEEPSEEK_SEARCH_MODEL", "deepseek-v4-pro"),
         weekly_posts=_parse_weekly_posts(os.getenv("WEEKLY_POSTS", "")),
-        world_rotation_time=os.getenv("WORLD_ROTATION_TIME", "").strip(),
         daily_posts=_parse_daily_posts(os.getenv("DAILY_POSTS", "")),
         blog_days=os.getenv("BLOG_DAYS", "").strip(),
         blog_hour=int(os.getenv("BLOG_HOUR", "7")),
+        blog_topic=os.getenv("BLOG_TOPIC", "").strip(),
         blog_author_name=os.getenv("BLOG_AUTHOR_NAME", "").strip() or "Content-Gen Bot",
         openai_image_model=os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-flare"),
         openai_image_quality=os.getenv("OPENAI_IMAGE_QUALITY", "medium"),

@@ -204,14 +204,6 @@ async def test_hf_tries_fal_when_nscale_fails(monkeypatch):
     assert (data, provider) == (b"fal-img", "fal-ai")
 
 
-def test_requires_image_only_for_world_topics():
-    from generator.types import requires_image
-
-    assert requires_image("__world_armenia__") and requires_image("__world_georgia__")
-    assert not requires_image("__digest_ai__")
-    assert not requires_image("ИИ в медицине") and not requires_image(None)
-
-
 @pytest.mark.asyncio
 async def test_try_generate_image_falls_back_to_auto_chain(monkeypatch):
     from generator import service
@@ -225,6 +217,6 @@ async def test_try_generate_image_falls_back_to_auto_chain(monkeypatch):
     monkeypatch.setattr(service, "generate_image_openai", openai_fail)
     monkeypatch.setattr(service, "generate_image_hf", hf_ok)
 
-    image = await _generator().try_generate_image("Мир и Армения", "текст", "openai")
+    image = await _generator().try_generate_image("Ночные бабочки", "текст", "openai")
 
     assert image is not None and image.source.startswith("HuggingFace")

@@ -362,27 +362,16 @@ async def test_multischeduler_has_single_queue_job(mock_generator, mock_publishe
     assert not multi._queue_aps.running
 
 
-def test_regular_slots_skip_armenia_news_topics(mock_generator, mock_publisher, storage):
-    """Новости Армении -- только в своём часе; в обычных слотах темы про ИИ."""
-    cfg = make_cfg(topics=["ИИ в медицине", "политика и общество Армении", "ИИ-стартапы в Армении"])
-    cfg.ddg_auto_keywords = ["армен", "ереван"]
-    cfg.hour_topics = {16: ["политика и общество Армении"]}
-    sched = Scheduler(cfg, mock_generator, mock_publisher, storage)
-
-    assert sched._topics(hour=6) == ["ИИ в медицине", "ИИ-стартапы в Армении"]
-    assert sched._topics(hour=16) == ["политика и общество Армении"]
-
-
 @pytest.mark.asyncio
 async def test_weekly_posts_get_their_own_jobs(mock_generator, mock_publisher, storage):
     cfg = make_cfg(schedule_hours=[6])
-    cfg.weekly_posts = [("sat", 13, "__digest_culture__"), ("sun", 13, "__digest_sport__")]
+    cfg.weekly_posts = [("sat", 13, "news:садоводство"), ("sun", 13, "бабочки")]
     sched = Scheduler(cfg, mock_generator, mock_publisher, storage)
     sched.start()
     try:
         jobs = {j.id: j for j in sched._aps.get_jobs()}
         culture = jobs["weekly_sat_13_@test_channel"]
-        assert culture.kwargs == {"topic": "__digest_culture__"}
+        assert culture.kwargs == {"topic": "news:садоводство"}
         assert "day_of_week='sat'" in str(culture.trigger)
         assert "weekly_sun_13_@test_channel" in jobs
     finally:
@@ -390,75 +379,6 @@ async def test_weekly_posts_get_their_own_jobs(mock_generator, mock_publisher, s
 
 
 # ─────────────────────── «Мир и …» по кругу ───────────────────────── #
-
-
-@pytest.mark.asyncio
-async def test_world_rotation_order_and_wraparound(mock_generator, mock_publisher, storage):
-    from scheduler import WORLD_ROTATION
-
-    sched = Scheduler(make_cfg(), mock_generator, mock_publisher, storage)
-    posted = []
-
-    async def fake_post(topic=None):
-        posted.append(topic)
-
-    sched._post = fake_post
-    for _ in range(len(WORLD_ROTATION) + 1):
-        await sched._post_world_rotation()
-
-    assert posted[0] == "__world_russia__"
-    assert posted[1] == "__world_usa__"
-    assert posted[-2] == "__world_georgia__"
-    assert posted[-1] == "__world_russia__"  # круг замкнулся
-    assert "__world_armenia__" not in posted
-
-
-@pytest.mark.asyncio
-async def test_world_rotation_advances_even_on_failure(mock_generator, mock_publisher, storage):
-    sched = Scheduler(make_cfg(), mock_generator, mock_publisher, storage)
-    sched._post = AsyncMock(side_effect=RuntimeError("no event today"))
-
-    with pytest.raises(RuntimeError):
-        await sched._post_world_rotation()
-
-    sched._post = AsyncMock()
-    await sched._post_world_rotation()
-    sched._post.assert_awaited_once_with(topic="__world_usa__")
-
-
-@pytest.mark.asyncio
-async def test_world_rotation_job_scheduled(mock_generator, mock_publisher, storage):
-    cfg = make_cfg(schedule_hours=[6])
-    cfg.world_rotation_time = "20:30"
-    sched = Scheduler(cfg, mock_generator, mock_publisher, storage)
-    sched.start()
-    try:
-        job = sched._aps.get_job("world_rotation_@test_channel")
-        assert "hour='20'" in str(job.trigger) and "minute='30'" in str(job.trigger)
-    finally:
-        sched.stop()
-
-
-@pytest.mark.asyncio
-async def test_world_post_always_gets_image(mock_generator, storage):
-    """«Мир и …» -- картинка обязательна, даже вне IMAGE_HOURS."""
-    cfg = make_cfg()
-    cfg.image_hours = []
-    image = MagicMock(data=b"img", source="HuggingFace")
-    mock_generator.try_generate_image = AsyncMock(return_value=image)
-    mock_generator.fit_caption = AsyncMock(return_value="Короткий пост под фото.")
-    publisher = AsyncMock()
-    publisher.publish.return_value = 5
-    sched = Scheduler(cfg, mock_generator, publisher, storage)
-
-    await sched._post(topic="__world_france__")
-
-    mock_generator.try_generate_image.assert_awaited_once()
-    assert publisher.publish.call_args.kwargs["image_bytes"] == b"img"
-    # текст ужат под подпись к фото -> фото и текст одним сообщением
-    budget = mock_generator.fit_caption.call_args.args[1]
-    assert 950 < budget < 1024
-    assert publisher.publish.call_args.args[0].text == "Короткий пост под фото."
 
 
 @pytest.mark.asyncio
@@ -479,17 +399,29 @@ async def test_regular_post_outside_image_hours_has_no_image(mock_generator, sto
 @pytest.mark.asyncio
 async def test_daily_post_slot_with_minutes(mock_generator, mock_publisher, storage):
     cfg = make_cfg(schedule_hours=[6])
-    cfg.daily_posts = [(18, 15, ["политика Армении", "Армения и соседние государства"])]
+    cfg.daily_posts = [(18, 15, ["уход за розами", "бабочки в городских парках"])]
     sched = Scheduler(cfg, mock_generator, mock_publisher, storage)
     sched.start()
     try:
         job = sched._aps.get_job("daily_1815_@test_channel")
         assert "hour='18'" in str(job.trigger) and "minute='15'" in str(job.trigger)
-        assert job.kwargs == {"topics": ["политика Армении", "Армения и соседние государства"]}
+        assert job.kwargs == {"topics": ["уход за розами", "бабочки в городских парках"]}
     finally:
         sched.stop()
 
     sched._post = AsyncMock()
-    await sched._post_daily(["политика Армении", "Армения и соседние государства"])
+    await sched._post_daily(["уход за розами", "бабочки в городских парках"])
     topic = sched._post.call_args.kwargs["topic"]
-    assert topic in ("политика Армении", "Армения и соседние государства")
+    assert topic in ("уход за розами", "бабочки в городских парках")
+
+
+@pytest.mark.asyncio
+async def test_empty_topic_list_skips_automatic_post(mock_generator, mock_publisher, storage):
+    cfg = make_cfg()
+    cfg.topics = []
+    scheduler = Scheduler(cfg, mock_generator, mock_publisher, storage)
+
+    await scheduler.post_now()
+
+    mock_generator.generate.assert_not_awaited()
+    mock_publisher.publish.assert_not_awaited()

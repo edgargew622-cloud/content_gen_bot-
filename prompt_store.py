@@ -11,10 +11,8 @@ import os
 # Человекочитаемые названия промптов (key -> label)
 PROMPT_NAMES: dict[str, str] = {
     "standard": "📝 Стандартный",
-    "armenia": "🇦🇲 Армения",
     "morning": "🌅 Утренний",
     "evening": "🌙 Вечерний",
-    "digest": "📰 Дайджест",
 }
 
 

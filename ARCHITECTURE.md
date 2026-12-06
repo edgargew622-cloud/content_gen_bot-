@@ -39,7 +39,7 @@
 | `published_at` | TIMESTAMPTZ | |
 | `message_id` | INTEGER | Telegram message_id |
 | `tokens_used` | INTEGER DEFAULT 0 | Потрачено токенов |
-| `provider` | TEXT DEFAULT '' | deepseek/openai/openrouter/ddg/openai_search/digest_* (старые записи: groq/mistral) |
+| `provider` | TEXT DEFAULT '' | deepseek/openai/openrouter/ddg/openai_search (старые записи: groq/mistral) |
 | `reaction_score` | INTEGER DEFAULT 0 | Σ реакций |
 | `channel_id` | TEXT NOT NULL DEFAULT '' | Канал публикации |
 | `format` | TEXT NOT NULL DEFAULT '' | А/Б/В/Г |
@@ -239,7 +239,7 @@ Prometheus text format. Метрики:
 ```json
 {
   "id": 7,
-  "topic": "Армения сегодня",
+  "topic": "Сезонное цветение",
   "text": "Текст...",
   "image_blob": null,
   "run_at": "2026-06-26T18:00:00+00:00",

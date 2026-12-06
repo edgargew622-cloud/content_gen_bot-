@@ -46,7 +46,7 @@ def blog(storage, telegraph):
 
 
 ARTICLE = Article(
-    title="Армения и ИИ", teaser="Коротко о главном.", body="Текст.\n\n## Раздел\n\nЕщё."
+    title="Городские сады", teaser="Коротко о главном.", body="Текст.\n\n## Раздел\n\nЕщё."
 )
 
 
@@ -82,7 +82,7 @@ async def test_approve_posts_teaser_once(blog, storage):
     blog._publisher.publish.assert_awaited_once()
     assert blog._publisher.publish.call_args.kwargs["targets"] == ["@chan", "-100123"]
     post = blog._publisher.publish.call_args.args[0]
-    assert "<b>Армения и ИИ</b>" in post.text
+    assert "<b>Городские сады</b>" in post.text
     assert 'href="https://telegra.ph/Test-10-05"' in post.text
     row = await storage.get_article(article_id)
     assert (row["status"], row["message_id"]) == ("published", 777)

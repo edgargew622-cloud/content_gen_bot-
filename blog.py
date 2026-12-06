@@ -38,7 +38,13 @@ class BlogService:
 
     @property
     def enabled(self) -> bool:
-        return bool(self._cfg.openai_api_key and self._cfg.openai_search_model)
+        return bool(
+            self._cfg.blog_topic
+            and (
+                (self._cfg.openai_api_key and self._cfg.openai_search_model)
+                or (self._cfg.deepseek_api_key and self._cfg.deepseek_search_model)
+            )
+        )
 
     async def _client(self) -> TelegraphClient:
         if self._telegraph:
@@ -55,6 +61,8 @@ class BlogService:
     async def create_draft(self, article: Article | None = None) -> int:
         """Написать (или взять готовую) статью, выложить в Telegraph, прислать на одобрение."""
         if article is None:
+            if not self.enabled:
+                raise RuntimeError("Укажите BLOG_TOPIC и настройте веб-поиск для блога.")
             recent = [p.text for p in await self._storage.recent(20, self._cfg.channel_id)]
             article = await self._generator.generate_article(recent)
         client = await self._client()

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 from datetime import datetime, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -23,7 +22,6 @@ from apscheduler.triggers.interval import IntervalTrigger
 from channel_store import ChannelProfile, ChannelStore
 from config import Config
 from generator import EVENING_TOPIC, MORNING_TOPIC, ContentGenerator
-from generator.types import is_armenia_news_topic, requires_image
 from handlers.keyboards import kb_main
 from publisher import Publisher, caption_budget
 from storage import IMAGE_SOURCE_KEY, PostStorage
@@ -33,10 +31,6 @@ logger = logging.getLogger(__name__)
 
 _MAX_RETRY = 3
 _RETRY_DELAY = 30
-# Очередь рубрики «Мир и …» в 23:30 МСК. Армения -- отдельным постом в 23:00, здесь её нет
-WORLD_ROTATION = ("russia", "usa", "france", "ukraine", "azerbaijan", "turkey", "georgia")
-WORLD_ROTATION_KEY = "world_rotation_next"
-
 _JOB_DEFAULTS = {"coalesce": True, "max_instances": 1, "misfire_grace_time": 300}
 
 
@@ -100,16 +94,11 @@ class Scheduler:
         weekday_map = self._profile.weekday_topics if self._profile else self._cfg.weekday_topics
         if weekday_map.get(weekday):
             return list(weekday_map[weekday])
-        if self._profile:
-            topics = self._profile.topics or self._cfg.topics
-        elif self._topic_store:
-            topics = self._topic_store.topics
-        else:
-            topics = self._cfg.topics
-        # Новости Армении -- только в своём слоте (hour_topics); в обычных слотах канал про ИИ
-        keywords = self._cfg.ddg_auto_keywords
-        ai_topics = [t for t in topics if not is_armenia_news_topic(t, keywords)]
-        return ai_topics or list(topics)
+        if self._topic_store is not None and (
+            not self._profile or self._channel_id == self._cfg.channel_id
+        ):
+            return self._topic_store.topics
+        return list(self._profile.topics if self._profile else self._cfg.topics)
 
     def start(self) -> None:
         if self._aps and self._aps.running:
@@ -172,7 +161,9 @@ class Scheduler:
             )
 
         # Еженедельные рубрики (культура, спорт...) -- по дню недели и часу UTC
-        for day, hour, topic in getattr(self._cfg, "weekly_posts", []) or []:
+        primary = self._channel_id == self._cfg.channel_id
+        weekly_posts = getattr(self._cfg, "weekly_posts", []) if primary else []
+        for day, hour, topic in weekly_posts or []:
             self._aps.add_job(
                 self._post,
                 CronTrigger(day_of_week=day, hour=hour, minute=0, timezone="UTC"),
@@ -181,8 +172,8 @@ class Scheduler:
             )
             mode += f", {day}@{hour}:{topic}"
 
-        # Ежедневные посты в точное время (например политика Армении в 18:15 UTC)
-        daily_posts = getattr(self._cfg, "daily_posts", [])
+        # Ежедневные посты в точное время (например в 18:15 UTC)
+        daily_posts = getattr(self._cfg, "daily_posts", []) if primary else []
         for hour, minute, topics in daily_posts if isinstance(daily_posts, list) else []:
             self._aps.add_job(
                 self._post_daily,
@@ -191,17 +182,6 @@ class Scheduler:
                 id=f"daily_{hour:02d}{minute:02d}_{self._channel_id}",
             )
             mode += f", {hour:02d}:{minute:02d}:{'|'.join(topics)[:40]}"
-
-        # «Мир и …» по кругу стран -- одна страна в день
-        rotation_time = getattr(self._cfg, "world_rotation_time", "")
-        if isinstance(rotation_time, str) and re.fullmatch(r"\d{1,2}:\d{2}", rotation_time):
-            r_hour, r_minute = (int(x) for x in rotation_time.split(":"))
-            self._aps.add_job(
-                self._post_world_rotation,
-                CronTrigger(hour=r_hour, minute=r_minute, timezone="UTC"),
-                id=f"world_rotation_{self._channel_id}",
-            )
-            mode += f", world rotation {rotation_time}"
 
         self._aps.start()
         logger.info("Scheduler [%s] started: %s", self._channel_id, mode)
@@ -213,28 +193,13 @@ class Scheduler:
 
     async def post_now(self) -> None:
         """Publish a post immediately."""
-        weekday = datetime.now(timezone.utc).weekday()
-        topic = await self._storage.pick_topic(self._topics(weekday), self._channel_id)
-        await self._post(topic=topic)
+        await self._post()
 
     async def _post_daily(self, topics: list[str]) -> None:
         """Слот с собственным списком тем: тема -- с кулдауном, как в обычных слотах."""
-        topic = await self._storage.pick_topic(list(topics), self._channel_id)
-        await self._post(topic=topic)
-
-    async def _post_world_rotation(self) -> None:
-        """«Мир и <страна>» для следующей страны в очереди; очередь сдвигается всегда --
-        страна без событий за день не должна блокировать остальные."""
-        key = f"{WORLD_ROTATION_KEY}:{self._channel_id}"
-        code = await self._storage.get_kv(key, WORLD_ROTATION[0])
-        if code not in WORLD_ROTATION:
-            code = WORLD_ROTATION[0]
-        logger.info("World rotation [%s]: %s", self._channel_id, code)
-        try:
-            await self._post(topic=f"__world_{code}__")
-        finally:
-            following = WORLD_ROTATION[(WORLD_ROTATION.index(code) + 1) % len(WORLD_ROTATION)]
-            await self._storage.set_kv(key, following)
+        if topics:
+            topic = await self._storage.pick_topic(topics, self._channel_id)
+            await self._post(topic=topic)
 
     async def _post_morning(self) -> None:
         await self._post(topic=MORNING_TOPIC)
@@ -295,9 +260,13 @@ class Scheduler:
                 logger.info("Generating post [%s] (attempt %d)...", self._channel_id, attempt)
                 if topic is None:
                     now = datetime.now(timezone.utc)
-                    picked = await self._storage.pick_topic(
-                        self._topics(now.weekday(), now.hour), self._channel_id
-                    )
+                    topics = self._topics(now.weekday(), now.hour)
+                    if not topics:
+                        logger.info(
+                            "No topics for [%s]; skipping scheduled post.", self._channel_id
+                        )
+                        return
+                    picked = await self._storage.pick_topic(topics, self._channel_id)
                 else:
                     picked = topic
                 logger.info("Selected topic: %s", picked)
@@ -311,7 +280,7 @@ class Scheduler:
                 image = None
                 image_note = ""
                 current_hour = datetime.now(timezone.utc).hour
-                if current_hour in getattr(self._cfg, "image_hours", []) or requires_image(picked):
+                if current_hour in getattr(self._cfg, "image_hours", []):
                     source = await self._storage.get_kv(IMAGE_SOURCE_KEY, "auto")
                     logger.info("Generating image for '%s' (%s)...", picked, source)
                     image = await self._generator.try_generate_image(post.topic, post.text, source)

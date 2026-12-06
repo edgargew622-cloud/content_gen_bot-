@@ -20,6 +20,7 @@ def register_preview(
     cfg: Config,
     generator: ContentGenerator,
     storage: PostStorage,
+    active_topics=None,
 ) -> None:
     """Register preview-related handlers on the given router."""
     from handlers.helpers import (
@@ -139,7 +140,11 @@ def register_preview(
     async def cb_preview_rand(cb: CallbackQuery, state: FSMContext) -> None:
         if not await guard_cb(cb, cfg):
             return
-        topic = await storage.pick_topic([])  # will use default if no topics
+        topics = active_topics(cb.from_user.id) if active_topics else cfg.topics
+        if not topics:
+            await cb.answer("Сначала добавьте темы через меню «Темы».", show_alert=True)
+            return
+        topic = await storage.pick_topic(topics, cfg.channel_id)
         get_session(cb.from_user.id)["pending_topic"] = topic
         await state.set_state(Form.choosing_format)
         await cb.message.edit_text(

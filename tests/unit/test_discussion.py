@@ -51,7 +51,7 @@ async def test_post_from_discussion(monkeypatch):
 
     monkeypatch.setattr(service, "call_with_fallback", fake)
     transcript = [
-        ("Редактор", "Стоит ли Армении строить свой ИИ-кластер?"),
+        ("Редактор", "Как ухаживать за орхидеями зимой?"),
         ("ИИ", "Аргументы за: <b>Firebird</b> уже даёт GPU…"),
         ("Редактор", "Я считаю, что да, но без госмонополии."),
     ]
@@ -62,7 +62,7 @@ async def test_post_from_discussion(monkeypatch):
     assert "не упоминай, что было обсуждение" in system and "{" not in system
     assert "Редактор: Я считаю, что да, но без госмонополии." in user
     assert "<b>" not in user  # разметка ответов ИИ убрана
-    assert post.topic == "Стоит ли Армении строить свой ИИ-кластер?"
+    assert post.topic == "Как ухаживать за орхидеями зимой?"
     assert post.text.startswith("🤖 Пост по итогам.")
 
 

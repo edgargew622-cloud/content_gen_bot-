@@ -6,8 +6,7 @@
 
 - **Multi-Provider AI**: DeepSeek → OpenAI → OpenRouter (automatic fallback)
 - **4 A/B Formats**: Journalist (А), Explain-like-friend (Б), Fact+Pivot (В), Mini-story (Г)
-- **News Mode**: DuckDuckGo search for real-time news (Armenia, Russia)
-- **Digest Mode**: Auto-generated daily news digests
+- **Новости по теме**: поиск свежих материалов по запросу владельца канала
 - **Morning/Evening Greetings**: Warm AI-generated messages
 - **Multi-Channel**: Independent schedules, topics, and settings per channel
 - **Scheduled Queue**: Plan posts for future publication
@@ -69,7 +68,9 @@ docker compose ps
 docker compose logs -f bot
 ```
 
-Откройте личный чат со своим ботом, отправьте `/start` и создайте один пост через меню. Проверьте предпросмотр и подтвердите отправку. В примере `.env` автоматические публикации выключены. После ручной проверки можно включить `SCHEDULE_HOURS` или `INTERVAL_MINUTES`. Часы расписания указываются в UTC.
+Откройте личный чат со своим ботом, отправьте `/start` и создайте один пост через меню. Темы можно ввести вручную или сохранить через «Темы → Добавить тему». Например, канал о цветах может использовать «уход за орхидеями», а канал о природе — «бабочки в городских парках». Проверьте предпросмотр и подтвердите отправку. В примере `.env` автоматические публикации выключены. После ручной проверки можно включить `SCHEDULE_HOURS` или `INTERVAL_MINUTES`. Часы расписания указываются в UTC. Без сохранённых тем бот пропускает обычные слоты расписания.
+
+Обычные посты генерируются без поиска новостей. Для разовой новости выберите «Новости по теме» и укажите запрос. Для собственной новостной рубрики в расписании задайте тему с префиксом `news:`, например `WEEKLY_POSTS=sat@13:news:бабочки`. Если поиск ничего подходящего не нашёл, бот пропустит публикацию. Для блога отдельно задайте `BLOG_TOPIC`.
 
 Compose хранит PostgreSQL и настройки бота в отдельных постоянных томах. Для нескольких установок на одном сервере используйте разные имена проектов (`docker compose -p my_bot …`), токены и значения `DASHBOARD_PORT`. Для дашборда задайте `DASHBOARD_TOKEN` и откройте `http://127.0.0.1:8080/` с хоста. В браузере укажите любое имя пользователя и токен как пароль. [Документация Docker Compose](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)
 

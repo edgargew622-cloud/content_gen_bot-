@@ -28,7 +28,7 @@ from generator.postcheck import (
         ("Рост 5 < 7 & цены > нуля", "Рост 5 &lt; 7 &amp; цены &gt; нуля"),
         ("Уже <b>жирный</b> и &amp; ок", "Уже <b>жирный</b> и &amp; ок"),
         ("* пункт списка\n* второй", "* пункт списка\n* второй"),
-        ("#Армения #ИИ", "#Армения #ИИ"),
+        ("#Сад #ИИ", "#Сад #ИИ"),
     ],
 )
 def test_to_telegram_html(raw, expected):
@@ -139,8 +139,8 @@ async def test_over_shortened_post_is_rejected(monkeypatch):
 
 
 def test_mixed_script_hashtag_removed():
-    text = "Пост.\n\n#Армения #экономика #Давоos #AI #ИИ"
-    assert remove_meta(text) == "Пост.\n\n#Армения #экономика #AI #ИИ"
+    text = "Пост.\n\n#Сад #экономика #Давоos #AI #ИИ"
+    assert remove_meta(text) == "Пост.\n\n#Сад #экономика #AI #ИИ"
 
 
 # ── Подпись к фото: пост должен влезть в 1024 символа ─────────────── #
@@ -199,7 +199,7 @@ async def test_preview_with_image_is_single_message():
     message = MagicMock()
     message.answer = AsyncMock()
     message.answer_photo = AsyncMock()
-    post = GeneratedPost(topic="Мир и Армения", text="🌍 <b>Заголовок</b>\n\nТекст.")
+    post = GeneratedPost(topic="Городские сады", text="🌍 <b>Заголовок</b>\n\nТекст.")
 
     await send_post_with_image(message, post, b"img", reply_markup="kb")
 

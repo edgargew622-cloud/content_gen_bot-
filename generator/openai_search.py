@@ -70,7 +70,6 @@ def strip_links(text: str) -> str:
 
 DEEPSEEK_RESPONSES_URL = "https://api.deepseek.com"
 # Страна для поиска: OpenAI берёт ISO-код (user_location), DeepSeek -- подсказку в запросе
-_COUNTRY_NAMES = {"AM": "Армения", "RU": "Россия", "US": "США"}
 
 
 async def search_news_facts(
@@ -101,8 +100,8 @@ async def search_news_facts(
     if engine == "deepseek":
         tool: dict = {"type": "web_search"}
         client = AsyncOpenAI(api_key=api_key, base_url=DEEPSEEK_RESPONSES_URL, timeout=150)
-        if country_code in _COUNTRY_NAMES:
-            request += f"\nРегион поиска: {_COUNTRY_NAMES[country_code]}."
+        if country_code:
+            request += f"\nРегион поиска: {country_code}."
     else:
         tool = {"type": "web_search", "search_context_size": context_size}
         if country_code:

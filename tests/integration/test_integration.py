@@ -33,7 +33,6 @@ def make_cfg(**kwargs):
     cfg.openrouter_api_key = kwargs.get("openrouter_api_key", "")
     cfg.openrouter_model = kwargs.get("openrouter_model", "google/gemini-2.5-flash")
     cfg.ddg_enabled = kwargs.get("ddg_enabled", False)
-    cfg.ddg_auto_keywords = kwargs.get("ddg_auto_keywords", ["армен", "ереван"])
     cfg.channel_id = kwargs.get("channel_id", "@test_channel")
     cfg.admin_ids = kwargs.get("admin_ids", [])
     cfg.dry_run = kwargs.get("dry_run", False)

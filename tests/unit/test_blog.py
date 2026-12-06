@@ -13,11 +13,11 @@ BODY = (
 
 
 def test_parse_article():
-    raw = f"ЗАГОЛОВОК: «Армения и ИИ»\nАНОНС: Коротко о статье.\nСТАТЬЯ:\n{BODY}"
+    raw = f"ЗАГОЛОВОК: «Городские сады»\nАНОНС: Коротко о статье.\nСТАТЬЯ:\n{BODY}"
 
     article = _parse_article(raw)
 
-    assert article.title == "Армения и ИИ"
+    assert article.title == "Городские сады"
     assert article.teaser == "Коротко о статье."
     assert article.body.startswith("Вводный абзац")
 

@@ -102,7 +102,7 @@ def kb_main(storage: PostStorage) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="🎛 Выбрать AI", callback_data="choose_ai"),
             ],
             [
-                InlineKeyboardButton(text="📋 Темы", callback_data="smart_topic"),
+                InlineKeyboardButton(text="📋 Темы", callback_data="topics"),
                 InlineKeyboardButton(text="✏️ Промпты", callback_data="prompts"),
             ],
             [
@@ -122,7 +122,7 @@ def kb_main(storage: PostStorage) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="💭 Просто поговорить", callback_data="chat_start"),
             ],
             [
-                InlineKeyboardButton(text="🌍 Мир и …", callback_data="world_menu"),
+                InlineKeyboardButton(text="📰 Новости по теме", callback_data="generate_news"),
                 InlineKeyboardButton(text="📝 Блог", callback_data="blog_menu"),
             ],
             [
@@ -205,28 +205,6 @@ def kb_discussion() -> InlineKeyboardMarkup:
     )
 
 
-def kb_world() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(text="🇦🇲 Армения", callback_data="world_gen:armenia"),
-                InlineKeyboardButton(text="🇷🇺 Россия", callback_data="world_gen:russia"),
-                InlineKeyboardButton(text="🇺🇸 США", callback_data="world_gen:usa"),
-            ],
-            [
-                InlineKeyboardButton(text="🇫🇷 Франция", callback_data="world_gen:france"),
-                InlineKeyboardButton(text="🇺🇦 Украина", callback_data="world_gen:ukraine"),
-                InlineKeyboardButton(text="🇦🇿 Азербайджан", callback_data="world_gen:azerbaijan"),
-            ],
-            [
-                InlineKeyboardButton(text="🇹🇷 Турция", callback_data="world_gen:turkey"),
-                InlineKeyboardButton(text="🇬🇪 Грузия", callback_data="world_gen:georgia"),
-            ],
-            [InlineKeyboardButton(text="◀️ Назад", callback_data="back_main")],
-        ]
-    )
-
-
 def kb_article_review(article_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -294,7 +272,6 @@ def kb_ai(active: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=mark("🌐 OpenRouter", "openrouter"), callback_data="ai_openrouter"
                 ),
-                InlineKeyboardButton(text=mark("🔍 DuckDuckGo", "ddg"), callback_data="ai_ddg"),
             ],
             [
                 InlineKeyboardButton(text=mark("🔄 Авто", "auto"), callback_data="ai_auto"),
@@ -389,6 +366,8 @@ def kb_topics_list(topic_store: TopicStore, page: int = 0) -> InlineKeyboardMark
         nav.append(InlineKeyboardButton(text="▶️", callback_data=f"topics_page:{page + 1}"))
     if nav:
         rows.append(nav)
+    if topics:
+        rows.append([InlineKeyboardButton(text="🎯 Выбрать тему", callback_data="smart_topic")])
     rows.append(
         [
             InlineKeyboardButton(text="➕ Добавить тему", callback_data="topic_add"),

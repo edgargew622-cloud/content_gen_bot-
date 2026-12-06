@@ -18,9 +18,9 @@ class ChannelProfile:
     name: str  # отображаемое имя
     topics: list[str] = field(default_factory=list)
     schedule_hours: list[int] = field(default_factory=list)
-    morning_hour: int = 4
+    morning_hour: int = -1
     morning_minute: int = 30
-    evening_hour: int = 21
+    evening_hour: int = -1
     interval_minutes: int = 0
     language: str = "русский"
     style: str = "информационный"
@@ -107,25 +107,20 @@ class ChannelStore:
             )
             self._profiles[default.channel_id] = default
             self._save()
-        else:
-            # Синхронизируем расписание из cfg для всех существующих профилей
-            changed = False
-            for profile in self._profiles.values():
-                if (
-                    profile.schedule_hours != list(cfg.schedule_hours)
-                    or profile.morning_hour != cfg.morning_hour
-                    or profile.morning_minute != cfg.morning_minute
-                    or profile.evening_hour != cfg.evening_hour
-                    or profile.hour_topics != dict(cfg.hour_topics)
-                ):
-                    profile.schedule_hours = list(cfg.schedule_hours)
-                    profile.morning_hour = cfg.morning_hour
-                    profile.morning_minute = cfg.morning_minute
-                    profile.evening_hour = cfg.evening_hour
-                    profile.hour_topics = dict(cfg.hour_topics)
-                    changed = True
-            if changed:
-                self._save()
+            return
+
+        profile = self._profiles.get(cfg.channel_id)
+        if profile is None:
+            return
+        schedule = {
+            "schedule_hours": list(cfg.schedule_hours),
+            "morning_hour": cfg.morning_hour,
+            "morning_minute": cfg.morning_minute,
+            "evening_hour": cfg.evening_hour,
+            "hour_topics": dict(cfg.hour_topics),
+        }
+        if any(getattr(profile, key) != value for key, value in schedule.items()):
+            self.update(profile.channel_id, **schedule)
 
     @property
     def profiles(self) -> list[ChannelProfile]:

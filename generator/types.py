@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from enum import Enum
 
@@ -58,20 +57,6 @@ class ImageSource(str, Enum):
 # Special topic markers
 MORNING_TOPIC = "__morning_greeting__"
 EVENING_TOPIC = "__evening_greeting__"
-DIGEST_ARMENIA_TOPIC = "__digest_armenia__"
-DIGEST_AI_TOPIC = "__digest_ai__"
-DIGEST_WORLD_TOPIC = "__digest_world__"
-DIGEST_CULTURE_TOPIC = "__digest_culture__"
-DIGEST_SPORT_TOPIC = "__digest_sport__"
-WORLD_ARMENIA_TOPIC = "__world_armenia__"
-WORLD_RUSSIA_TOPIC = "__world_russia__"
-WORLD_USA_TOPIC = "__world_usa__"
-WORLD_FRANCE_TOPIC = "__world_france__"
-WORLD_UKRAINE_TOPIC = "__world_ukraine__"
-WORLD_AZERBAIJAN_TOPIC = "__world_azerbaijan__"
-WORLD_TURKEY_TOPIC = "__world_turkey__"
-WORLD_GEORGIA_TOPIC = "__world_georgia__"
-DIGEST_RUSSIA_TOPIC = "__digest_russia__"
 
 
 @dataclass
@@ -99,31 +84,6 @@ class Article:
 class GeneratedImage:
     data: bytes
     source: str  # человекочитаемо: «HuggingFace · FLUX.1-schnell (nscale)»
-
-
-# Тема «про ИИ/технологии», даже если в ней есть Армения: «ИИ-стартапы в Армении»
-_AI_TOPIC_RE = re.compile(
-    r"(?<![а-яё])ии(?![а-яё])|\bai\b|\bit\b|искусствен|нейросет|технолог|стартап|цифров",
-    re.IGNORECASE,
-)
-
-
-def requires_image(topic: str | None) -> bool:
-    """Рубрики, где картинка обязательна: «Мир и …» (все страны)."""
-    return bool(topic) and topic.startswith("__world_")
-
-
-def is_ai_topic(topic: str) -> bool:
-    return bool(_AI_TOPIC_RE.search(topic))
-
-
-def is_armenia_news_topic(topic: str, armenia_keywords: list[str]) -> bool:
-    """«Чистые» новости Армении (политика, экономика, соседи) -- не про ИИ.
-
-    Такие темы идут в отдельный новостной слот; в остальных слотах канал пишет про ИИ.
-    """
-    low = topic.lower()
-    return any(kw.lower() in low for kw in armenia_keywords) and not is_ai_topic(topic)
 
 
 OPENROUTER_HAIKU_MODEL = "anthropic/claude-haiku-5.5"

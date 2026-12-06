@@ -90,3 +90,32 @@ async def test_check_target_accepts_group_member_with_send_permission():
 
     assert await check_target(bot, str(chat_id)) == chat_id
     bot.get_chat.assert_awaited_once_with(chat_id)
+
+
+def test_new_installation_has_no_topics_or_schedule(monkeypatch):
+    for name in (
+        "CONTENT_TOPICS",
+        "SCHEDULE_HOURS",
+        "INTERVAL_MINUTES",
+        "MORNING_HOUR",
+        "EVENING_HOUR",
+        "BLOG_DAYS",
+        "BLOG_TOPIC",
+        "DAILY_POSTS",
+        "WEEKLY_POSTS",
+        "HOUR_TOPICS",
+        "WEEKDAY_TOPICS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123456:example-token")
+    monkeypatch.setenv("TELEGRAM_CHANNEL_ID", "-1001234567890")
+    monkeypatch.setenv("ADMIN_IDS", "5000000000")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+    monkeypatch.setenv("EXTRA_TARGETS", "")
+
+    cfg = load_config()
+
+    assert cfg.topics == cfg.schedule_hours == cfg.daily_posts == cfg.weekly_posts == []
+    assert cfg.interval_minutes == 0
+    assert cfg.morning_hour == cfg.evening_hour == -1
+    assert not cfg.blog_days and not cfg.blog_topic
