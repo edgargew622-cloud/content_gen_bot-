@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install ruff
+        run: pip install ruff==0.15.16
       - name: Ruff check
         run: ruff check .
       - name: Ruff format check
