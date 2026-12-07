@@ -68,7 +68,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ### 3. Запустите бота и проверьте первую публикацию
 
 ```sh
-docker compose up -d --build --wait
+docker compose up -d --build --wait --wait-timeout 90
 ```
 
 Если запуск остановился, посмотрите причину через `docker compose logs --tail 50 bot`.

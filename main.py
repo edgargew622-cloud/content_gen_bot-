@@ -93,11 +93,12 @@ async def main() -> None:
     logger.info("Applying Alembic migrations...")
     try:
         subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [sys.executable, "-X", "utf8", "-m", "alembic", "upgrade", "head"],
             cwd=_alembic_root,
             check=True,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         logger.info("Alembic migrations applied successfully")
     except subprocess.CalledProcessError as exc:
