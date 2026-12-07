@@ -98,7 +98,20 @@ jobs:
     needs: [lint, types, test-unit, test-integration]
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker build -t content-gen-bot .
-      - name: Verify the setup command in the image
-        run: docker run --rm content-gen-bot python -m telegram_setup --help
+      - name: Prepare a clean Compose installation
+        run: |
+          sh setup.sh
+          test "$(grep -Ec '^POSTGRES_PASSWORD=[a-f0-9]{48}$' .env)" = 1
+          sed -i \
+            -e 's/^TELEGRAM_BOT_TOKEN=$/TELEGRAM_BOT_TOKEN=123456:placeholder-ci/' \
+            -e 's/^TELEGRAM_CHANNEL_ID=$/TELEGRAM_CHANNEL_ID=-1001234567890/' \
+            -e 's/^ADMIN_IDS=$/ADMIN_IDS=5000000000/' \
+            -e 's/^DEEPSEEK_API_KEY=$/DEEPSEEK_API_KEY=local-smoke-test/' .env
+      - name: Verify the setup command and first publication
+        run: |
+          docker compose build bot
+          docker compose run --rm --no-deps bot python -m telegram_setup --help
+          docker compose run --rm -v "$PWD/tests/smoke_install.py:/app/smoke_install.py:ro" bot python smoke_install.py
+      - name: Stop Compose
+        if: always()
+        run: docker compose down --volumes

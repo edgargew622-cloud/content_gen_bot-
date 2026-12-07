@@ -5,8 +5,8 @@ import pytest
 from aiogram.enums import ChatType
 from aiogram.types import ChatMemberAdministrator, ChatMemberMember, User
 
-from config import load_config
-from telegram_setup import check_target, find_chats
+from config import Config, load_config
+from telegram_setup import check_polling_config, check_target, find_chats
 
 
 def test_config_accepts_large_owner_id_and_group(monkeypatch):
@@ -119,3 +119,17 @@ def test_new_installation_has_no_topics_or_schedule(monkeypatch):
     assert cfg.interval_minutes == 0
     assert cfg.morning_hour == cfg.evening_hour == -1
     assert not cfg.blog_days and not cfg.blog_topic
+
+
+async def test_polling_preflight_explains_active_webhook():
+    bot = SimpleNamespace(
+        get_me=AsyncMock(return_value=SimpleNamespace(username="example_bot")),
+        get_webhook_info=AsyncMock(return_value=SimpleNamespace(url="https://example.test/hook")),
+        get_chat=AsyncMock(),
+    )
+    cfg = Config(bot_token="123456:example-token", channel_id="@example", admin_ids=[1])
+
+    with pytest.raises(RuntimeError, match="webhook"):
+        await check_polling_config(bot, cfg)
+
+    bot.get_chat.assert_not_awaited()

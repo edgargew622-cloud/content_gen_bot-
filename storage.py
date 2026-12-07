@@ -811,6 +811,10 @@ class PostStorage:
         await self._pool.execute("UPDATE scheduled_posts SET status='done' WHERE id=$1", sid)
         await self._reload_sched_count()
 
+    async def mark_scheduled_skipped(self, sid: int) -> None:
+        await self._pool.execute("UPDATE scheduled_posts SET status='skipped' WHERE id=$1", sid)
+        await self._reload_sched_count()
+
     async def mark_scheduled_failed(self, sid: int) -> None:
         """Increment retry count; mark as failed if >= 3 retries."""
         await self._pool.execute(

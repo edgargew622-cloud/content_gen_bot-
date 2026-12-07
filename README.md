@@ -32,11 +32,21 @@ git clone https://github.com/edgargew622-cloud/content_gen_bot-.git
 cd content_gen_bot-
 ```
 
+Скрипт создаёт `.env` со случайным паролем PostgreSQL. Если файл уже есть, его можно сразу открыть для редактирования.
+
+Linux и macOS:
+
 ```sh
-cp .env.example .env
+sh setup.sh
 ```
 
-В PowerShell та же команда выглядит как `Copy-Item .env.example .env`.
+Windows PowerShell:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
+```
+
+Откройте `.env` и заполните эти поля.
 
 | Переменная | Что указать |
 | --- | --- |
@@ -44,7 +54,6 @@ cp .env.example .env
 | `ADMIN_IDS` | Числовые Telegram ID владельцев через запятую. Свой ID можно узнать у `@userinfobot` |
 | `TELEGRAM_CHANNEL_ID` | `@username` публичного канала либо числовой ID канала или чата |
 | `DEEPSEEK_API_KEY`, `OPENAI_API_KEY` или `OPENROUTER_API_KEY` | Хотя бы один ключ. Оставьте остальные поля пустыми, если провайдеры не нужны |
-| `POSTGRES_PASSWORD` | Случайный пароль из букв и цифр. Можно сгенерировать `openssl rand -hex 24` или `[guid]::NewGuid().ToString('N')` в PowerShell |
 
 Модели из примера можно заменить через `DEEPSEEK_MODEL`, `OPENAI_MODEL` и `OPENROUTER_MODEL`. [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) · [OpenAI](https://developers.openai.com/api/docs/models/gpt-4.1-mini) · [OpenRouter](https://openrouter.ai/openai/gpt-4.1-mini)
 
@@ -54,19 +63,15 @@ cp .env.example .env
 - **Группа или супергруппа.** Добавьте бота и разрешите ему отправлять сообщения. Если ID неизвестен, отправьте в группе `/chatid@имя_вашего_бота` от аккаунта из `ADMIN_IDS`. Пока бот ещё остановлен, выполните `docker compose run --rm --no-deps --build bot python -m telegram_setup --find-chat` и скопируйте показанный ID в `.env`.
 - **Дополнительные получатели.** Перечислите их в `EXTRA_TARGETS` для копий публикаций или добавьте отдельные профили через меню бота.
 
-Проверка токена и прав на указанные чаты обращается к Telegram без отправки сообщений. [Telegram Bot API](https://core.telegram.org/bots/api#getchatmember)
-
-```sh
-docker compose run --rm --no-deps --build bot python -m telegram_setup
-```
+При запуске бот проверяет токен и права на основной чат. Для отдельной проверки всех настроенных адресатов выполните `docker compose run --rm --no-deps --build bot python -m telegram_setup`. [Telegram Bot API](https://core.telegram.org/bots/api#getchatmember)
 
 ### 3. Запустите бота и проверьте первую публикацию
 
 ```sh
-docker compose up -d --build
-docker compose ps
-docker compose logs -f bot
+docker compose up -d --build --wait
 ```
+
+Если запуск остановился, посмотрите причину через `docker compose logs --tail 50 bot`.
 
 Откройте личный чат со своим ботом, отправьте `/start` и создайте один пост через меню. Темы можно ввести вручную или сохранить через «Темы → Добавить тему». Например, канал о цветах может использовать «уход за орхидеями», а канал о природе — «бабочки в городских парках». Проверьте предпросмотр и подтвердите отправку. В примере `.env` автоматические публикации выключены. После ручной проверки можно включить `SCHEDULE_HOURS` или `INTERVAL_MINUTES`. Часы расписания указываются в UTC. Без сохранённых тем бот пропускает обычные слоты расписания.
 

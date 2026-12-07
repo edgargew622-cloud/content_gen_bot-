@@ -30,6 +30,7 @@ from prompt_store import PromptStore
 from publisher import Publisher
 from scheduler import MultiScheduler
 from storage import MODEL_KV_PREFIX, NEWS_SEARCH_KEY, PostStorage
+from telegram_setup import check_polling_config
 from tiktok_publisher import setup_tiktok
 from topic_store import TopicStore
 
@@ -78,6 +79,11 @@ async def main() -> None:
         token=cfg.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    try:
+        await check_polling_config(bot, cfg)
+    except BaseException:
+        await bot.session.close()
+        raise
     fsm_db = os.path.join(cfg.data_dir, "fsm.db")
     fsm_storage = SqliteStorage(fsm_db)
     dp = Dispatcher(storage=fsm_storage)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+
 from aiogram import F, Router
 from aiogram.types import CallbackQuery
 
@@ -20,6 +22,11 @@ def register_publish(
     from handlers.helpers import get_session, guard_cb, safe_reply
     from handlers.keyboards import kb_main, kb_publish_confirm
 
+    def skipped_message() -> str:
+        if cfg.dry_run:
+            return "🧪 Пробный запуск. Сообщение в Telegram не отправлено."
+        return "Публикация пропущена. Такой текст уже отправлен или сейчас отправляется."
+
     @r.callback_query(F.data == "publish_last")
     async def cb_publish_last(cb: CallbackQuery) -> None:
         if not await guard_cb(cb, cfg):
@@ -36,16 +43,17 @@ def register_publish(
             image_bytes = get_session(cb.from_user.id).get("last_image")
             try:
                 msg_id = await publisher.publish(post, image_bytes=image_bytes)
-                get_session(cb.from_user.id)["last_post"] = None
-                get_session(cb.from_user.id)["last_image"] = None
-                result = (
-                    "✅ <b>Опубликован!</b>"
-                    + ("📸 с фото" if image_bytes else "")
-                    + f"\nТема: <i>{post.topic}</i>"
-                    + (f" · msg_id={msg_id}" if msg_id else "")
-                )
+                result = skipped_message()
+                if msg_id is not None:
+                    get_session(cb.from_user.id)["last_post"] = None
+                    get_session(cb.from_user.id)["last_image"] = None
+                    photo_note = " 📸 с фото" if image_bytes else ""
+                    result = (
+                        f"✅ <b>Опубликован!</b>{photo_note}\n"
+                        f"Тема: <i>{html.escape(post.topic)}</i> · msg_id={msg_id}"
+                    )
             except Exception as exc:
-                result = f"❌ Ошибка: {exc}"
+                result = f"❌ Ошибка: {html.escape(str(exc))}"
             await safe_reply(cb, result, kb_main(storage))
             return
 
@@ -91,14 +99,16 @@ def register_publish(
         image_bytes = get_session(cb.from_user.id).get("last_image")
         try:
             msg_id = await publisher.publish(post, targets=targets, image_bytes=image_bytes)
-            get_session(cb.from_user.id)["last_post"] = None
-            get_session(cb.from_user.id)["last_image"] = None
-            photo_note = " 📸" if image_bytes else ""
-            result = (
-                f"✅ <b>Опубликован{photo_note}!</b>\n"
-                f"Тема: <i>{post.topic}</i>\n"
-                f"Цель: {where}" + (f"\nmsg_id={msg_id}" if msg_id else "")
-            )
+            result = skipped_message()
+            if msg_id is not None:
+                get_session(cb.from_user.id)["last_post"] = None
+                get_session(cb.from_user.id)["last_image"] = None
+                photo_note = " 📸" if image_bytes else ""
+                result = (
+                    f"✅ <b>Опубликован{photo_note}!</b>\n"
+                    f"Тема: <i>{html.escape(post.topic)}</i>\n"
+                    f"Цель: {where}\nmsg_id={msg_id}"
+                )
         except Exception as exc:
-            result = f"❌ Ошибка: {exc}"
+            result = f"❌ Ошибка: {html.escape(str(exc))}"
         await safe_reply(cb, result, kb_main(storage))
