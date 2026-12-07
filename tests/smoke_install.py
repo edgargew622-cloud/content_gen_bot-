@@ -7,6 +7,7 @@ import os
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+import asyncpg
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
@@ -98,6 +99,11 @@ async def run() -> None:
         async with ClientSession() as session:
             async with session.get("http://127.0.0.1:8080/health") as response:
                 assert response.status == 200
+        connection = await asyncpg.connect(os.environ["DATABASE_URL"])
+        try:
+            assert await connection.fetchval("SELECT version_num FROM alembic_version")
+        finally:
+            await connection.close()
         actions = [
             {"message": message(ADMIN_CHAT, "/start", sender=OWNER)},
             callback("generate"),

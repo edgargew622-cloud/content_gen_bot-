@@ -93,7 +93,7 @@ async def main() -> None:
     logger.info("Applying Alembic migrations...")
     try:
         subprocess.run(
-            ["alembic", "upgrade", "head"],
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
             cwd=_alembic_root,
             check=True,
             capture_output=True,
@@ -103,8 +103,6 @@ async def main() -> None:
     except subprocess.CalledProcessError as exc:
         logger.error("Alembic migration failed: %s", exc.stderr.strip())
         # Не падаем — таблицы создадутся через _init_tables() как fallback
-    except FileNotFoundError:
-        logger.warning("Alembic not installed — skipping migrations, using _init_tables() fallback")
 
     storage = await PostStorage.create(cfg.data_dir, cfg.history_size)
     init_sessions(storage)  # персистентные ai-предпочтения Admin
