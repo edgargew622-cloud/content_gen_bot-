@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from crypto import SecureKV
+import pytest
+from cryptography.fernet import Fernet
+
+from crypto import DecryptionError, EncryptionConfigurationError, SecureKV
 
 _VALID_KEY = "w8B_eNvFqJ4mHxTzQ2kL9pYsVr5dCgUjXn3Wb6aA7hM="
 
@@ -49,3 +52,33 @@ def test_secure_kv_different_encryptions():
     assert e1 != e2, "Fernet should produce different ciphertexts (random nonce)"
     assert sk.decrypt(e1) == token
     assert sk.decrypt(e2) == token
+
+
+def test_invalid_key_does_not_enable_plaintext():
+    with pytest.raises(EncryptionConfigurationError):
+        SecureKV("invalid", ())
+    with pytest.raises(EncryptionConfigurationError):
+        SecureKV(_VALID_KEY + "!", ())
+    with pytest.raises(EncryptionConfigurationError):
+        SecureKV("", (_VALID_KEY,))
+
+
+def test_legacy_ciphertext_and_rotation():
+    old = Fernet.generate_key()
+    current = Fernet.generate_key().decode()
+    before = Fernet(old).encrypt(b"sample").decode()
+    fallback = SecureKV(current, (old.decode(),))
+    assert fallback.needs_rotation(before)
+    assert fallback.decrypt(before) == "sample"
+    written = fallback.encrypt(fallback.decrypt(before))
+    assert SecureKV(current, ()).decrypt(written) == "sample"
+    assert not fallback.needs_rotation(written)
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_unreadable_ciphertext_is_not_returned_as_a_token(configured):
+    key = Fernet.generate_key().decode() if configured else ""
+    actual = SecureKV(Fernet.generate_key().decode(), ())
+    for ciphertext in (actual.encrypt("sample"), "gAAAAA-damaged"):
+        with pytest.raises(DecryptionError):
+            SecureKV(key, ()).decrypt(ciphertext)

@@ -702,6 +702,12 @@ class PostStorage:
             value,
         )
 
+    async def replace_kv_if_current(self, key: str, expected: str, value: str) -> bool:
+        result = await self._pool.execute(
+            "UPDATE kv SET value = $3 WHERE key = $1 AND value = $2", key, expected, value
+        )
+        return result == "UPDATE 1"
+
     # ------------------------------------------------------------------ #
     #  Пауза                                                               #
     # ------------------------------------------------------------------ #
