@@ -42,7 +42,26 @@ async def run() -> None:
         method = request.match_info["method"]
         payload = await request.post()
         if method == "getMe":
-            result = BOT
+            result = {
+                **BOT,
+                "can_join_groups": True,
+                **dict.fromkeys(
+                    (
+                        "can_read_all_group_messages",
+                        "supports_guest_queries",
+                        "supports_inline_queries",
+                        "needs_inline_query_location",
+                        "can_connect_to_business",
+                        "has_main_web_app",
+                        "has_topics_enabled",
+                        "allows_users_to_create_topics",
+                        "has_topic_sidebar",
+                        "can_manage_bots",
+                        "supports_join_request_queries",
+                    ),
+                    False,
+                ),
+            }
         elif method == "getWebhookInfo":
             result = {"url": "", "has_custom_certificate": False, "pending_update_count": 0}
         elif method == "getChat":
