@@ -12,6 +12,7 @@ Supports:
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 from datetime import datetime, timezone
 
@@ -233,12 +234,6 @@ class Scheduler:
                     image_bytes=image_blob,
                     targets=[target_id],
                 )
-                await self._storage.mark_scheduled_done(sid)
-                await self._publisher.notify_all_admins(
-                    f"📅 <b>Scheduled post published!</b>\nChannel: <code>{target_id}</code>\nTopic: <i>{topic}</i>"
-                    + (f"\nmsg_id={msg_id}" if msg_id else ""),
-                    reply_markup=kb_main(self._storage),
-                )
             except Exception as exc:
                 logger.exception("Queue publish error #%d: %s", sid, exc)
                 await self._storage.mark_scheduled_failed(sid)
@@ -248,6 +243,23 @@ class Scheduler:
                         f"❌ Scheduled post #{sid} failed after {_MAX_RETRY} retries.\n"
                         f"Channel: <code>{target_id}</code>\nTopic: <i>{topic}</i>"
                     )
+
+                continue
+            try:
+                if msg_id is None:
+                    await self._storage.mark_scheduled_skipped(sid)
+                    result = "Публикация из очереди пропущена"
+                else:
+                    await self._storage.mark_scheduled_done(sid)
+                    result = f"Опубликовано из очереди · msg_id={msg_id}"
+                await self._publisher.notify_all_admins(
+                    f"📅 <b>{result}</b>\n"
+                    f"Канал: <code>{html.escape(target_id)}</code>\n"
+                    f"Тема: <i>{html.escape(topic)}</i>",
+                    reply_markup=kb_main(self._storage),
+                )
+            except Exception:
+                logger.exception("Could not finalize scheduled post #%d", sid)
 
     async def _post(self, topic: str | None = None) -> None:
         if self._storage.paused:

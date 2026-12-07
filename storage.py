@@ -702,6 +702,12 @@ class PostStorage:
             value,
         )
 
+    async def replace_kv_if_current(self, key: str, expected: str, value: str) -> bool:
+        result = await self._pool.execute(
+            "UPDATE kv SET value = $3 WHERE key = $1 AND value = $2", key, expected, value
+        )
+        return result == "UPDATE 1"
+
     # ------------------------------------------------------------------ #
     #  Пауза                                                               #
     # ------------------------------------------------------------------ #
@@ -803,6 +809,10 @@ class PostStorage:
 
     async def mark_scheduled_done(self, sid: int) -> None:
         await self._pool.execute("UPDATE scheduled_posts SET status='done' WHERE id=$1", sid)
+        await self._reload_sched_count()
+
+    async def mark_scheduled_skipped(self, sid: int) -> None:
+        await self._pool.execute("UPDATE scheduled_posts SET status='skipped' WHERE id=$1", sid)
         await self._reload_sched_count()
 
     async def mark_scheduled_failed(self, sid: int) -> None:

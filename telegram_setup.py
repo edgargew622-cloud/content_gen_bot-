@@ -12,7 +12,7 @@ from aiogram.exceptions import TelegramAPIError, TelegramConflictError, Telegram
 from aiogram.types import ChatMemberAdministrator, ChatMemberRestricted
 from aiogram.utils.token import TokenValidationError
 
-from config import _require, load_admin_ids, load_config
+from config import Config, _require, load_admin_ids, load_config
 
 
 async def check_target(bot: Bot, target: str) -> int:
@@ -54,6 +54,28 @@ async def find_chats(bot: Bot, admin_ids: list[int]) -> list[int]:
     return list(chat_ids)
 
 
+async def check_polling_config(bot: Bot, cfg: Config, *, extra: bool = False) -> None:
+    try:
+        me = await bot.get_me()
+        webhook = await bot.get_webhook_info()
+    except TelegramUnauthorizedError:
+        raise RuntimeError("Проверьте TELEGRAM_BOT_TOKEN в .env.") from None
+    except TelegramAPIError:
+        raise RuntimeError("Не удалось связаться с Telegram. Проверьте соединение бота.") from None
+    if webhook.url:
+        raise RuntimeError(
+            f"У @{me.username} настроен webhook. Отключите его перед запуском polling."
+        )
+    targets = [cfg.channel_id, *cfg.extra_targets] if extra else [cfg.channel_id]
+    for target in dict.fromkeys(targets):
+        try:
+            await check_target(bot, target)
+        except TelegramAPIError:
+            raise RuntimeError(
+                f"{target}: Telegram не подтвердил доступ. Проверьте ID и присутствие бота в чате."
+            ) from None
+
+
 async def run(find_chat: bool) -> int:
     if find_chat:
         admin_ids = load_admin_ids()
@@ -69,16 +91,8 @@ async def run(find_chat: bool) -> int:
 
     cfg = load_config()
     async with Bot(cfg.bot_token) as bot:
-        me = await bot.get_me()
-        print(f"Telegram-бот: @{me.username}")
-        for target in dict.fromkeys([cfg.channel_id, *cfg.extra_targets]):
-            try:
-                chat_id = await check_target(bot, target)
-            except TelegramAPIError:
-                raise RuntimeError(
-                    f"{target}: Telegram не подтвердил доступ. Проверьте ID и присутствие бота в чате."
-                ) from None
-            print(f"Доступ подтверждён: {target} ({chat_id})")
+        await check_polling_config(bot, cfg, extra=True)
+        print(f"Telegram настроен. Доступ подтверждён для {cfg.channel_id}.")
     return 0
 
 

@@ -18,6 +18,7 @@ dependencies = [
     "asyncpg>=0.29.0,<1",
     "alembic>=1.13,<2",
     "sqlalchemy>=2.0,<3",
+    "greenlet>=3,<4",
     "prometheus-client>=0.20,<1",
     "apscheduler>=3.10,<4",
     "cachetools>=5.3,<6",

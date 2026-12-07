@@ -30,6 +30,7 @@ from prompt_store import PromptStore
 from publisher import Publisher
 from scheduler import MultiScheduler
 from storage import MODEL_KV_PREFIX, NEWS_SEARCH_KEY, PostStorage
+from telegram_setup import check_polling_config
 from tiktok_publisher import setup_tiktok
 from topic_store import TopicStore
 
@@ -78,6 +79,11 @@ async def main() -> None:
         token=cfg.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
+    try:
+        await check_polling_config(bot, cfg)
+    except BaseException:
+        await bot.session.close()
+        raise
     fsm_db = os.path.join(cfg.data_dir, "fsm.db")
     fsm_storage = SqliteStorage(fsm_db)
     dp = Dispatcher(storage=fsm_storage)
@@ -87,18 +93,17 @@ async def main() -> None:
     logger.info("Applying Alembic migrations...")
     try:
         subprocess.run(
-            ["alembic", "upgrade", "head"],
+            [sys.executable, "-X", "utf8", "-m", "alembic", "upgrade", "head"],
             cwd=_alembic_root,
             check=True,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         logger.info("Alembic migrations applied successfully")
     except subprocess.CalledProcessError as exc:
         logger.error("Alembic migration failed: %s", exc.stderr.strip())
         # Не падаем — таблицы создадутся через _init_tables() как fallback
-    except FileNotFoundError:
-        logger.warning("Alembic not installed — skipping migrations, using _init_tables() fallback")
 
     storage = await PostStorage.create(cfg.data_dir, cfg.history_size)
     init_sessions(storage)  # персистентные ai-предпочтения Admin

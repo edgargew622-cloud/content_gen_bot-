@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 
 from config import Config
-from crypto import SecureKV
+from crypto import DecryptionError, EncryptionConfigurationError, SecureKV
 
 if TYPE_CHECKING:
     from storage import PostStorage
@@ -37,13 +37,16 @@ class FBPublisher:
         self._app_secret = cfg.fb_app_secret
         self._user_token = cfg.fb_user_token
         self._page_token: str | None = cfg.fb_page_access_token or None
-        self._secure_kv = SecureKV()
+        self._secure_kv: SecureKV | None = None
+        if cfg.fb_enabled and self._page_id:
+            try:
+                self._secure_kv = SecureKV()
+            except EncryptionConfigurationError as exc:
+                logger.error("FB: disabled due to invalid encryption configuration: %s", exc)
 
     @property
     def enabled(self) -> bool:
-        return bool(
-            self._cfg.fb_enabled and self._page_id and (self._page_token or self._user_token)
-        )
+        return bool(self._secure_kv is not None and (self._page_token or self._user_token))
 
     async def setup(self) -> None:
         """Called on bot startup. Loads token from DB, then .env, then exchanges."""
@@ -54,18 +57,25 @@ class FBPublisher:
             logger.info("FB: FB_PAGE_ID not set - integration disabled")
             return
 
+        secure_kv = self._secure_kv
+        if secure_kv is None:
+            return
+
         # 1. Try loading page token from DB (persisted from previous exchange)
         if self._storage:
             try:
                 encrypted = await self._storage.get_kv("fb_page_token")
                 if encrypted:
-                    self._page_token = self._secure_kv.decrypt(encrypted)
-                    logger.info(
-                        "FB: loaded page token from DB (encrypted=%s)", self._secure_kv.active
-                    )
+                    self._page_token = secure_kv.decrypt(encrypted)
+                    if secure_kv.needs_rotation(encrypted):
+                        await self._storage.replace_kv_if_current(
+                            "fb_page_token", encrypted, secure_kv.encrypt(self._page_token)
+                        )
                     return
-            except Exception as exc:
-                logger.warning("FB: failed to load token from DB: %s", exc)
+            except DecryptionError as exc:
+                logger.warning("FB: stored credential unavailable: %s", exc)
+            except Exception:
+                logger.warning("FB: failed to load or upgrade stored credential")
 
         # 2. Use token from .env (FB_PAGE_ACCESS_TOKEN)
         if self._page_token:
@@ -80,6 +90,8 @@ class FBPublisher:
 
     async def update_token(self, new_token: str) -> bool:
         """Admin command: update FB user token, re-exchange, persist to DB."""
+        if self._secure_kv is None:
+            return False
         self._user_token = new_token
         self._page_token = None
         await self._exchange_tokens()
@@ -146,15 +158,18 @@ class FBPublisher:
             )
 
     async def _save_token_to_db(self) -> None:
-        """Save the current page token to the kv table (encrypted if SecureKV is active)."""
+        """Persist the page token when encryption is configured."""
         if not self._storage or not self._page_token:
+            return
+        if self._secure_kv is None or not self._secure_kv.active:
+            logger.warning("FB: page token kept in memory because ENCRYPTION_KEY is missing")
             return
         try:
             encrypted = self._secure_kv.encrypt(self._page_token)
             await self._storage.set_kv("fb_page_token", encrypted)
             logger.info("FB: page token saved to DB (encrypted=%s)", self._secure_kv.active)
-        except Exception as exc:
-            logger.warning("FB: failed to save token to DB: %s", exc)
+        except Exception:
+            logger.warning("FB: failed to save encrypted token to DB")
 
     async def _post_feed(self, session: aiohttp.ClientSession, text: str) -> bool:
         """Publish text post via /feed."""
